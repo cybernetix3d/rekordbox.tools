@@ -6,7 +6,7 @@ import matplotlib.pyplot as plt
 
 
 def plot(path, title, y, grid, phrases, r, sr=22050):
-    from detect import bandpass
+    from cues.detect import bandpass
     times = np.asarray(grid["time"]); d = r["debug"]
     fig, ax = plt.subplots(3, 1, figsize=(16, 8), sharex=True)
     x = np.arange(len(times))

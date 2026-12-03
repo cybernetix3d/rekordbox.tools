@@ -6,7 +6,7 @@ import path from "node:path";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 export function startWorker() {
-  const proc = spawn(path.join(root, ".venv/bin/python"), ["-I", path.join(root, "analyzer/worker.py")], {
+  const proc = spawn(path.join(root, ".venv/bin/python"), ["-I", path.join(root, "engine/worker.py")], {
     cwd: root,
     stdio: ["pipe", "pipe", "inherit"],
   });

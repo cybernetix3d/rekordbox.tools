@@ -246,17 +246,16 @@ def analyse(y, grid, phrases, sr=SR):
     }
 
 
-MIX_BARS = 32      # cue 1 -> 2 and cue 3 -> 4 (the Truth playlist uses 32 bars on every track)
+MIX_BARS = 32      # cue 1 -> 2 and cue 3 -> 4
 OUT_BEFORE_END = 24  # cue 4 sits at least this many bars before the full bass ends
 
 
 def mix_points(bars, kicked, on_t, bar_start, phrases):
-    """The two points the Truth playlist is built on, as grid indices, with a 0-1 confidence each.
+    """The two points the cues are built on, as grid indices, with a 0-1 confidence each.
 
     - mixIn (cue 2): the first "drop" at bar 33 or later (so cue 1, 32 bars earlier, is inside the track):
       full kick + bass coming back after at least one bar without it, snapped to a rekordbox phrase within 2 bars.
     - mixOut (cue 4): the latest phrase start at least 24 bars before the full bass ends.
-    Measured on the Truth playlist (23 tracks with audio): cue 2 exact on 13, cue 4 exact on 15 (21 within a phrase).
     """
     full = kicked & (bars >= 0.7 * on_t)
     if not full.any():

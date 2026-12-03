@@ -1,6 +1,6 @@
 """Build the four cues from detection results (all positions are grid beat indices).
 
-Positions copy the hand-set "Truth" playlist: four unnamed cues on bar starts, cue 1 = 32 bars before cue 2
+Four unnamed cues on bar starts, cue 1 = 32 bars before cue 2
 (mix in), cue 3 = 32 bars before cue 4 (mix out). They are written as hot cues A-D.
 """
 

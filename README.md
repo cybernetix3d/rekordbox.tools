@@ -44,11 +44,11 @@ Bars are then sorted into silence, kick only and kick plus bass (Otsu threshold 
 ## 📦 Install
 
 ```bash
-git clone https://github.com/lerouxsteyn/rekordbox.cues.git
-cd rekordbox.cues
+git clone https://github.com/lerouxsteyn/rekordbox.tools.git
+cd rekordbox.tools
 npm install
 python3.11 -m venv .venv
-.venv/bin/pip install -r analyzer/requirements.txt
+.venv/bin/pip install -r engine/requirements.txt
 ```
 
 ### 🔧 One-time setup
@@ -58,6 +58,8 @@ Writing to the library needs to know how rekordbox numbers hot cue slots. In rek
 ```bash
 npm run kinds -- "track title"
 ```
+
+This and the hot cue colours (below) are saved in `config.json`, which is gitignored because it belongs to your library. On a new machine, run it again.
 
 ## 🚀 Usage
 
@@ -79,10 +81,16 @@ npm start
 | `--sample 10`         | Only analyse 10 random tracks     |
 | `--yes`               | Skip the confirmation             |
 
-🎨 Cues are written uncoloured. To colour them, colour four hot cues the way you want on one track in rekordbox, quit it, then run `npm run colours -- "track title"`. The colours are saved and used for every later write.
+🎨 Cues are written uncoloured. To colour them, colour four hot cues the way you want on one track in rekordbox, quit it, then run `npm run colours -- "track title"`. The colours are saved in `config.json` and used for every later write.
 
 🛟 After you pick playlists, you're asked whether to back up your library to `backup/` (default yes; `--yes` backs up without asking, except on a dry run). With a backup, a database write prints the command to undo it. Try a **dry run** first.
 
-## 📄 More
+## 🗂️ Project layout
 
-Full plan and detection details: [SPEC.md](SPEC.md)
+```text
+cli/            Node: the menu and prompts (commands/ holds one file per tool)
+engine/         Python worker: rekordbox library access, backups, report pages
+engine/cues/    the hot cue tool: audio decoding, detection, cue points, writers, calibration
+out/            generated: cache/ (library copy, analysis cache, plots) and reports/
+config.json     your settings and hot cue calibration (gitignored)
+```

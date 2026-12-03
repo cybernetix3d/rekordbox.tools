@@ -1,13 +1,12 @@
 {
-  "name": "rekordbox-cues",
+  "name": "rekordbox-tools",
   "version": "0.1.0",
   "private": true,
   "type": "module",
   "scripts": {
     "start": "node cli/index.mjs",
-    "test": ".venv/bin/python analyzer/test_ground_truth.py",
-    "kinds": ".venv/bin/python analyzer/kinds.py",
-    "colours": ".venv/bin/python analyzer/colours.py"
+    "kinds": ".venv/bin/python engine/cues/calibrate.py kinds",
+    "colours": ".venv/bin/python engine/cues/calibrate.py colours"
   },
   "dependencies": {
     "prompts": "^2.4.2"

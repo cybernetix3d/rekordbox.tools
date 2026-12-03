@@ -1,34 +1,11 @@
-"""Writers: CSV, rekordbox XML, direct database, and backups."""
-import csv, shutil, subprocess, time, uuid
+"""Cue writers: CSV, rekordbox XML and the direct database write."""
+import csv, uuid
 from pathlib import Path
 from urllib.parse import quote
 from xml.sax.saxutils import quoteattr
 
-from cues import mmss
-import library as L
-
-ROOT = L.ROOT
-BACKUP_SOURCES = {
-    "Library-Pioneer/rekordbox": Path.home() / "Library/Pioneer/rekordbox",
-    "ApplicationSupport-Pioneer/rekordbox6": Path.home() / "Library/Application Support/Pioneer/rekordbox6",
-    "ApplicationSupport-Pioneer/rekordboxAgent": Path.home() / "Library/Application Support/Pioneer/rekordboxAgent",
-}
-
-
-def rekordbox_running():
-    """True if the rekordbox app is open. Checks the process path as well as the name, plus pyrekordbox's own lookup."""
-    if subprocess.run(["pgrep", "-f", "rekordbox.app/Contents/MacOS/rekordbox$"], capture_output=True).returncode == 0:
-        return True
-    from pyrekordbox.utils import get_rekordbox_pid
-    return bool(get_rekordbox_pid())
-
-
-def backup():
-    dst = ROOT / "backup" / time.strftime("%Y-%m-%d_%H%M%S")
-    for rel, src in BACKUP_SOURCES.items():
-        if src.exists():
-            shutil.copytree(src, dst / rel, symlinks=True)
-    return str(dst)
+from cues.points import mmss
+import rekordbox as L
 
 
 def write_csv(path, rows):
@@ -53,7 +30,7 @@ def _tempo_runs(grid):
 
 def write_xml(path, tracks):
     """Collection-only rekordbox XML; PLAYLISTS holds just an empty ROOT node. No colours: the XML takes RGB,
-    and only rekordbox's colour numbers are known (fixtures/hotcue-colours.json)."""
+    and only rekordbox's colour numbers are known (hotcueColours in config.json)."""
     out = ['<?xml version="1.0" encoding="UTF-8"?>', '<DJ_PLAYLISTS Version="1.0.0">',
            '  <PRODUCT Name="rekordbox" Version="7.2.20" Company="AlphaTheta"/>',
            f'  <COLLECTION Entries="{len(tracks)}">']
@@ -63,7 +40,7 @@ def write_xml(path, tracks):
                    f'AverageBpm="{t["bpm"]:.2f}" Location={quoteattr(loc)}>')
         for s, bpm, b in _tempo_runs(t["grid"]):
             out.append(f'      <TEMPO Inizio="{s:.3f}" Bpm="{bpm:.2f}" Metro="4/4" Battito="{b}"/>')
-        for c in t["cues"]:  # hot cues A-D (Num 0-3), unnamed like the Truth playlist
+        for c in t["cues"]:  # hot cues A-D (Num 0-3), unnamed
             out.append(f'      <POSITION_MARK Name="" Type="0" Start="{c["time"]:.3f}" Num="{c["slot"]}"/>')
         out.append("    </TRACK>")
     out += ["  </COLLECTION>", "  <PLAYLISTS>", '    <NODE Type="0" Name="ROOT" Count="0"/>', "  </PLAYLISTS>", "</DJ_PLAYLISTS>"]
@@ -90,10 +67,10 @@ def write_db(tracks, db_path=None):
 
     The caller must have checked rekordbox is closed and offered a backup. Per track (decision D12):
     - hot cues and hot loops in slots A-D are replaced (including rekordbox's automatic A "1.1Bars"), unnamed,
-      coloured per cue once colours.py has run;
+      coloured per cue once the colours are calibrated;
     - leftovers from earlier versions of this tool are removed: hot cues named Kick, Bass in -64, ...; and any
       other cue at exactly the same millisecond as a new one (hot cue E from the B-E version, memory cues from
-      the memory-cue version). Memory cues on tracks in the Truth playlist are never removed.
+      the memory-cue version).
     Returns {"written": n, "skipped": [{title, reason}]}.
     """
     from pyrekordbox import MasterDatabase
@@ -103,7 +80,6 @@ def write_db(tracks, db_path=None):
         raise RuntimeError("hot cue slot numbers not confirmed yet: run `npm run kinds -- \"<track title>\"` first")
     colours = L.hotcue_colours() or {}
     db = MasterDatabase(db_path or L.RB_DIR / "master.db", unlock=True)
-    truth = L.playlist_content_ids(db, L.TRUTH_PLAYLIST)
     written, skipped, expect = 0, [], {}
     is_old = lambda x: x.Kind and x.Comment in L.OLD_CUE_NAMES
     try:
@@ -127,7 +103,7 @@ def write_db(tracks, db_path=None):
             except ValueError as e:
                 skipped.append({"title": t["title"], "reason": str(e)}); continue
             new_ms = {r.InMsec for r in rows}
-            leftover = lambda x: x.InMsec in new_ms and x.OutMsec in (-1, None) and (x.Kind or str(c.ID) not in truth)
+            leftover = lambda x: x.InMsec in new_ms and x.OutMsec in (-1, None)
             old = [x for x in c.Cues if is_old(x) or x.Kind in kinds[:4] or leftover(x)]
             for x in old:
                 db.delete(x)

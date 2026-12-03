@@ -1,19 +1,21 @@
 """Read-only access to the rekordbox library (a copy of master.db) and analysis files."""
-import json, os, shutil, warnings
+import os, shutil, warnings
 from pathlib import Path
 
 warnings.filterwarnings("ignore")
 from pyrekordbox import MasterDatabase
 from pyrekordbox.anlz import AnlzFile
+import config
 
-RB_DIR = Path.home() / "Library/Pioneer/rekordbox"
-ROOT = Path(__file__).resolve().parent.parent
-OUT = ROOT / "out"
+RB_DIR = config.rekordbox_dir()
+ROOT = config.ROOT
+CACHE = ROOT / "out/cache"     # copy of master.db, analysis cache, plots
+REPORTS = ROOT / "out/reports" # CSV, XML and HTML reports
 
 
 def copy_db():
-    OUT.mkdir(exist_ok=True)
-    dst = OUT / "master.copy.db"
+    CACHE.mkdir(parents=True, exist_ok=True)
+    dst = CACHE / "master.copy.db"
     shutil.copy2(RB_DIR / "master.db", dst)
     for ext in ("-wal", "-shm"):
         s = RB_DIR / ("master.db" + ext)
@@ -85,45 +87,22 @@ def load_phrases(content):
         return []
 
 
-KINDS_PATH = ROOT / "fixtures/hotcue-kinds.json"
-
-
 def hotcue_kinds():
-    """djmdCue.Kind for hot cues A-E, learned from the library by kinds.py; None until that has run."""
-    return json.loads(KINDS_PATH.read_text())["kinds"] if KINDS_PATH.exists() else None
+    """djmdCue.Kind for hot cues A-E, learned from the library by calibrate.py kinds; None until that has run."""
+    return config.get("hotcueKinds")
 
 
-def save_hotcue_kinds(kinds):
-    KINDS_PATH.write_text(json.dumps({"kinds": kinds, "slots": "A B C D E"}) + "\n")
-
-
-COLOURS_PATH = ROOT / "fixtures/hotcue-colours.json"
-TRUTH_PLAYLIST = "Truth"
 OLD_CUE_NAMES = {"Kick", "Bass in -64", "Bass in", "Bass out -64", "Bass out"}  # hot cues written by earlier versions
-AUTO_A = "1.1Bars"  # the hot cue A rekordbox generates on the first beat; replaced by cue 1
 
 
 def hotcue_colours():
-    """{"1".."4": {"Color": .., "ColorTableIndex": ..}} per cue number, learned by colours.py; None until it has run."""
-    return json.loads(COLOURS_PATH.read_text())["colours"] if COLOURS_PATH.exists() else None
-
-
-def save_hotcue_colours(colours):
-    COLOURS_PATH.write_text(json.dumps({"colours": colours}, indent=2) + "\n")
+    """{"1".."4": {"Color": .., "ColorTableIndex": ..}} per cue number, learned by calibrate.py colours; None until then."""
+    return config.get("hotcueColours")
 
 
 def memory_cues(content):
     """Memory cues (not memory loops) as {ms, colour index}."""
     return [{"ms": c.InMsec, "colorIndex": c.ColorTableIndex} for c in content.Cues if not c.Kind and c.OutMsec in (-1, None)]
-
-
-def playlist_content_ids(db, name):
-    """Content IDs of the tracks in the playlist with this name (empty if there is none)."""
-    ids = set()
-    for p in db.get_playlist().all():
-        if p.Name == name and p.Attribute == 0:
-            ids |= {str(c.ID) for c in db.get_playlist_contents(p).all()}
-    return ids
 
 
 def hot_cues(content):
