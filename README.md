@@ -1,4 +1,4 @@
-# 🥁 rekordbox.cues
+# 🥁 Rekordbox Tools
 
 Automatically set mix-in and mix-out **hot cues** on your tracks in rekordbox. Built for four-on-the-floor dance music with a strong bassline.
 
@@ -6,11 +6,11 @@ Pick one or more playlists and the tool finds where each track's drop comes in a
 
 ## ✨ What you get
 
-| Hot cue | Meaning          | Where                                                  |
-| ------- | ---------------- | ------------------------------------------------------ |
-| A       | Start mixing in  | 32 bars before B                                   |
-| B       | Mix-in drop      | First drop (kick and bass back after a gap), bar 33+   |
-| C       | Start mixing out | 32 bars before D                                   |
+| Hot cue | Meaning          | Where                                                   |
+| ------- | ---------------- | ------------------------------------------------------- |
+| A       | Start mixing in  | 32 bars before B                                        |
+| B       | Mix-in drop      | First drop (kick and bass back after a gap), bar 33+    |
+| C       | Start mixing out | 32 bars before D                                        |
 | D       | Mix-out point    | Last phrase start at least 24 bars before the bass ends |
 
 - Cues come in pairs (A+B, C+D). If a point can't be found with confidence, that pair is skipped and its two slots are cleared.
@@ -32,12 +32,12 @@ Bars are then sorted into silence, kick only and kick plus bass (Otsu threshold 
 
 ## 📋 Requirements
 
-| Tool        | Version | 🍎 Mac                      | 🪟 Windows                               |
-| ----------- | ------- | --------------------------- | ---------------------------------------- |
-| Node.js     | 18+     | `brew install node`         | `winget install OpenJS.NodeJS.LTS`       |
-| Python      | 3.11    | `brew install python@3.11`  | `winget install Python.Python.3.11`      |
-| ffmpeg      | any     | `brew install ffmpeg`       | `winget install Gyan.FFmpeg`             |
-| rekordbox   | 7       | [rekordbox.com](https://rekordbox.com) | [rekordbox.com](https://rekordbox.com) |
+| Tool      | Version | 🍎 Mac                                 | 🪟 Windows                             |
+| --------- | ------- | -------------------------------------- | -------------------------------------- |
+| Node.js   | 18+     | `brew install node`                    | `winget install OpenJS.NodeJS.LTS`     |
+| Python    | 3.11    | `brew install python@3.11`             | `winget install Python.Python.3.11`    |
+| ffmpeg    | any     | `brew install ffmpeg`                  | `winget install Gyan.FFmpeg`           |
+| rekordbox | 7       | [rekordbox.com](https://rekordbox.com) | [rekordbox.com](https://rekordbox.com) |
 
 > ⚠️ **Windows:** the tools above install fine, but the project currently looks for rekordbox in the macOS library folder and a Unix-style `.venv/bin/python`. It has only been run on macOS.
 
@@ -72,12 +72,12 @@ npm start
 3. Pick a mode: **Write to library**, **Dry run** (report only) or **XML** (import by hand).
 4. Confirm. Close rekordbox first when writing to the library.
 
-| Flag               | Does                                  |
-| ------------------ | ------------------------------------- |
-| `--playlist "Name"` | Skip the picker (repeat for more)     |
-| `--mode db\|dry\|xml` | Skip the mode prompt                |
-| `--sample 10`      | Only analyse 10 random tracks         |
-| `--yes`            | Skip the confirmation                 |
+| Flag                  | Does                              |
+| --------------------- | --------------------------------- |
+| `--playlist "Name"`   | Skip the picker (repeat for more) |
+| `--mode db\|dry\|xml` | Skip the mode prompt              |
+| `--sample 10`         | Only analyse 10 random tracks     |
+| `--yes`               | Skip the confirmation             |
 
 🎨 Cues are written uncoloured. To colour them, colour four hot cues the way you want on one track in rekordbox, quit it, then run `npm run colours -- "track title"`. The colours are saved and used for every later write.
 
