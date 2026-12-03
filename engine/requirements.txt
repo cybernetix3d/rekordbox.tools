@@ -1,6 +1,5 @@
 pyrekordbox==0.5.0
 numpy
 scipy
-librosa
 matplotlib
 mutagen

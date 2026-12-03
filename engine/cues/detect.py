@@ -228,8 +228,10 @@ def analyse(y, grid, phrases, sr=SR):
         in_conf = float(np.clip(in_step / 0.6, 0, 1) * (0.85 + 0.15 * min(dip / 0.5, 1)) * (0.5 + 0.5 * clarity))
     out_conf = 0.0 if bass_out is None else float(np.clip(out_step / 0.6, 0, 1) * (0.5 + 0.5 * clarity))
     mix_in, mix_out, mi_conf, mo_conf = mix_points(bars, kicked, on_t, bar_start, phrases)
+    # a placement is only as sure as the kicks and grid it's counted on ("grid looks wrong" caps kick_conf at 0.3)
+    mi_conf, mo_conf = min(mi_conf, kick_conf), min(mo_conf, kick_conf)
     if kick_conf == 0.0:
-        in_conf = out_conf = mi_conf = mo_conf = 0.0
+        in_conf = out_conf = 0.0
     conf = {"kick": kick_conf, "bassIn": in_conf, "bassOut": out_conf, "mixIn": mi_conf, "mixOut": mo_conf}
     return {
         "firstKick": None if first is None else int(first),

@@ -45,7 +45,7 @@ Pick one or more playlists and the tool finds where each track's drop comes in a
 | C       | Start mixing out | 32 bars before D                                        |
 | D       | Mix-out point    | Last phrase start at least 24 bars before the bass ends |
 
-- Cues come in pairs (A+B, C+D). If a point can't be found with confidence, that pair is skipped and its two slots are cleared.
+- Cues come in pairs (A+B, C+D). A track is only written when both pairs are found with confidence; otherwise it's marked **needs review** and left as it is. With `--include-low` those tracks are written too: the pairs that were found go in, and the other pair's slots are cleared.
 - Cues are unnamed and sit on bar starts.
 - Hot cues and hot loops in slots A–D are replaced, including the automatic `1.1Bars` cue rekordbox puts on the first beat. Hot cues E–H and memory cues are left alone.
 
@@ -66,12 +66,13 @@ Pick a mode: **Write to library**, **Dry run** (report only) or **XML** (import 
 | `--sample 10`         | Only analyse 10 random tracks                                  |
 | `--yes`               | Skip the confirmation                                          |
 | `--overwrite`         | With `--yes`: also overwrite tracks that already have hot cues |
+| `--include-low`       | Also write tracks that need review (only the pairs found)      |
 
 ### How detection works
 
 Detection is anchored to rekordbox's beat grid, so the question is never "where is an event?" but "is there a kick on this beat?" and "is there bass between the kicks?". The audio is decoded to mono, band-passed (40–120 Hz for kicks, 40–250 Hz for bass) and turned into an energy envelope. A beat has a kick when the low-band peak at the beat clearly beats the quiet gap later in the same beat. Bass is measured as low-band energy in the gap between kicks, scaled per track.
 
-Bars are then sorted into silence, kick only and kick plus bass (Otsu threshold with hysteresis, so the state doesn't flicker). The mix-in cue goes on the first drop, where kick and bass come back after a gap, at bar 33 or later. The mix-out cue goes on the latest rekordbox phrase start that is at least 24 bars before the bass ends. Both are snapped to bar lines and phrases, the other cue of each pair is placed 32 bars earlier, and any pair below the confidence threshold is dropped.
+Bars are then sorted into silence, kick only and kick plus bass (Otsu threshold with hysteresis, so the state doesn't flicker). The mix-in cue goes on the first drop, where kick and bass come back after a gap, at bar 33 or later. The mix-out cue goes on the latest rekordbox phrase start that is at least 24 bars before the bass ends. Both are snapped to bar lines and phrases, the other cue of each pair is placed 32 bars earlier, and any pair below the confidence threshold is dropped. A pair's confidence is how sure its placement is (on a rekordbox phrase, near one, or a fallback), capped by how clearly the kicks line up with the beat grid, so a track whose grid looks wrong isn't written.
 
 ## 📁 Sync folders to playlists
 
@@ -118,7 +119,7 @@ Saved in `config.json` in the project folder (gitignored).
 | Key notation                                     | Camelot                        | Camelot (8A) or musical (Am)                                                                                                                                |
 | Set time: last track ends at                     | hot cue D                      | Or the end of the track                                                                                                                                     |
 | Flow: flag BPM jumps above                       | 4%                             |                                                                                                                                                             |
-| Hot cues: minimum confidence                     | 0.6                            | Cue pairs below this are skipped                                                                                                                            |
+| Hot cues: minimum confidence                     | 0.6                            | Cue pairs below this are skipped, and the track needs review                                                                                                |
 | rekordbox library folder                         | `~/Library/Pioneer/rekordbox`  | Where rekordbox keeps `master.db`                                                                                                                           |
 
 ## 🛟 Backups

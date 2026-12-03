@@ -26,6 +26,8 @@ A bar is "full" when it has a kick and bass of at least 0.7 × the on threshold.
 
 `mixOut` is dropped if its 32-bar lead-in would overlap `mixIn`. Cues A and C sit 32 bars before B and D.
 
+Each anchor's confidence is then capped at the kick confidence (grid agreement and how clearly the kicks stand out; 0.3 at most when the grid looks wrong). On well-gridded tracks the kick confidence is about 0.75–0.95, so the cap rarely bites; on a bad grid it takes both pairs below the default minimum.
+
 `firstKick`, `bassIn` and `bassOut` are also computed. They appear in plots and results but no cue is placed on them.
 
 ## Status and what gets written
@@ -34,11 +36,9 @@ A bar is "full" when it has a kick and bass of at least 0.7 × the on threshold.
 
 ## Known gaps
 
-- Every anchor confidence is 0.6, 0.8 or 1.0, so the default minimum of 0.6 rejects nothing. It only has an effect when raised.
-- The "grid looks wrong" warning lowers only the kick confidence, which doesn't gate cues. Such a track can still be `ok` and be written.
-- The README says a failed pair is skipped and its slots cleared. That happens only with `--include-low`; by default the whole track is left untouched.
+- A track with one good pair is left untouched by default; only `--include-low` writes partial results.
+- The fallback placements score 0.6, which passes the default minimum. Raise it to 0.61 to reject them.
 - No accuracy test against hand-marked tracks.
-- `librosa` is in `requirements.txt` but nothing imports it.
 
 ## Debugging a track
 
