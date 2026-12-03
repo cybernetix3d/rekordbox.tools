@@ -98,7 +98,7 @@ async function edit(w, s, current, onCancel) {
 async function calibrate(w, what, onCancel) {
   console.log(what === "kinds"
     ? "\nOn any one track in rekordbox, keep hot cue A (the automatic one on the first beat) and set hot cues B, C, D and E after it, left to right. Then quit rekordbox."
-    : "\nOn any one track with exactly four hot cues (A–D), colour them the way you want in rekordbox. Then quit rekordbox.");
+    : "\nOn any one track with exactly five hot cues (A–E), colour them the way you want in rekordbox (for example C yellow, D orange, E red). Then quit rekordbox.");
   const { title } = await prompts({ type: "text", name: "title", message: "Track title (or part of it)" }, { onCancel });
   if (!title?.trim()) return;
   try {

@@ -114,7 +114,7 @@ OLD_CUE_NAMES = {"Kick", "Bass in -64", "Bass in", "Bass out -64", "Bass out"}  
 
 
 def hotcue_colours():
-    """{"1".."4": {"Color": .., "ColorTableIndex": ..}} per cue number, learned by calibrate.py colours; None until then."""
+    """{"1".."5": {"Color": .., "ColorTableIndex": ..}} per cue number, learned by calibrate.py colours; None until then."""
     return config.get("hotcueColours")
 
 

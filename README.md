@@ -4,7 +4,7 @@ A toolbox for your rekordbox library, built for four-on-the-floor dance music. R
 
 | Tool                                 | What it does                                                                                                  |
 | ------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
-| 🎯 Analyse playlists and set hot cues | Finds each track's drop and where its bass ends, and writes mix-in and mix-out hot cues A–D                   |
+| 🎯 Analyse playlists and set hot cues | Finds each track's drop and where its bass ends, and writes mix-in and mix-out hot cues A–E                   |
 | 📁 Sync folders to playlists          | Mirrors your music folder as rekordbox playlists: new folders, new files, moved files and removed files       |
 | 📊 Playlist analysis                  | A colour-coded table of BPM, key and length, harmonic and BPM flow, a suggested order and the set time        |
 | 🩺 Library health report              | Missing files, likely duplicates, tracks without a key or hot cues, files rekordbox doesn't have, old backups |
@@ -36,7 +36,7 @@ npm start
 
 ## 🎯 Analyse playlists and set hot cues
 
-Pick one or more playlists and the tool finds where each track's drop comes in and where its bass ends, then writes four hot cues (A–D) per track, snapped to rekordbox's own beat grid.
+Pick one or more playlists and the tool finds where each track's drop comes in and where its bass ends, then writes five hot cues (A–E) per track, snapped to rekordbox's own beat grid.
 
 | Hot cue | Meaning          | Where                                                   |
 | ------- | ---------------- | ------------------------------------------------------- |
@@ -44,16 +44,17 @@ Pick one or more playlists and the tool finds where each track's drop comes in a
 | B       | Mix-in drop      | First drop (kick and bass back after a gap), bar 33+    |
 | C       | Start mixing out | 32 bars before D                                        |
 | D       | Mix-out point    | Last phrase start at least 24 bars before the bass ends |
+| E       | After mix-out    | 32 bars after D; left out if that's past the end        |
 
-- Cues come in pairs (A+B, C+D). A track is only written when both pairs are found with confidence; otherwise it's marked **needs review** and left as it is. With `--include-low` those tracks are written too: the pairs that were found go in, and the other pair's slots are cleared.
+- Cues come in pairs (A+B, C+D), with E following D. A track is only written when both pairs are found with confidence; otherwise it's marked **needs review** and left as it is. With `--include-low` those tracks are written too: the pairs that were found go in, and the other pair's slots are cleared.
 - Cues are unnamed and sit on bar starts.
-- Hot cues and hot loops in slots A–D are replaced, including the automatic `1.1Bars` cue rekordbox puts on the first beat. Hot cues E–H and memory cues are left alone.
+- Hot cues and hot loops in slots A–E are replaced, including the automatic `1.1Bars` cue rekordbox puts on the first beat. E is cleared on tracks where it's left out. Hot cues F–H and memory cues are left alone.
 
-> ⚠️ **This replaces existing hot cues in A–D.** Tracks that already have more than one hot cue are listed first, and you choose whether to skip them (the default), overwrite them all, or pick which. **Create a small test playlist** (5–10 tracks you don't mind changing; a playlist only points at tracks, so the cues are written to the real ones), run it on that first, and check the cues in rekordbox before running anything bigger. Try a **dry run** first.
+> ⚠️ **This replaces existing hot cues in A–E.** Tracks that already have more than one hot cue are listed first, and you choose whether to skip them (the default), overwrite them all, or pick which. **Create a small test playlist** (5–10 tracks you don't mind changing; a playlist only points at tracks, so the cues are written to the real ones), run it on that first, and check the cues in rekordbox before running anything bigger. Try a **dry run** first.
 
 🔧 **One-time setup:** writing needs to know how rekordbox numbers hot cue slots. In rekordbox, set hot cues A, B, C, D and E (left to right) on any one track, quit rekordbox, then use **Settings → Calibrate hot cue slots** (or `npm run kinds -- "track title"`).
 
-🎨 Cues are written uncoloured. To colour them, colour four hot cues the way you want on one track, quit rekordbox, then use **Settings → Calibrate hot cue colours** (or `npm run colours -- "track title"`).
+🎨 Cues are written uncoloured. To colour them, colour five hot cues (A–E) the way you want on one track (for example C yellow, D orange, E red), quit rekordbox, then use **Settings → Calibrate hot cue colours** (or `npm run colours -- "track title"`).
 
 The calibration is saved in `config.json`, which is gitignored because it belongs to your library. On a new machine, calibrate again.
 

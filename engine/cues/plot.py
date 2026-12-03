@@ -26,5 +26,7 @@ def plot(path, title, y, grid, phrases, r, sr=22050):
         for k in ("mixIn", "mixOut"):  # cues 2 and 4 (solid) and 1 and 3, 32 bars earlier (thin)
             if r.get(k) is not None:
                 a.axvline(r[k], c="m", lw=1.6); a.axvline(r[k] - 128, c="m", lw=.8)
+        if r.get("mixOut") is not None and r["mixOut"] + 128 < len(times):  # cue 5 (E), 32 bars after 4 (thin)
+            a.axvline(r["mixOut"] + 128, c="m", lw=.8)
     fig.suptitle(f"{title}  conf {r['conf']} {r['warnings']}")
     fig.tight_layout(); fig.savefig(path, dpi=70); plt.close(fig)

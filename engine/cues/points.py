@@ -1,18 +1,19 @@
-"""Build the four cues from detection results (all positions are grid beat indices).
+"""Build the cues from detection results (all positions are grid beat indices).
 
-Four unnamed cues on bar starts, cue 1 = 32 bars before cue 2
-(mix in), cue 3 = 32 bars before cue 4 (mix out). They are written as hot cues A-D.
+Unnamed cues on bar starts, cue 1 = 32 bars before cue 2 (mix in), cue 3 = 32 bars before cue 4 (mix out),
+cue 5 = 32 bars after cue 4 (left out when that is past the end of the grid). They are written as hot cues A-E.
 """
 
-MIX = 128  # beats (32 bars) between cue 1 and 2, and between 3 and 4
-# cue number, detection key, beats before the key point
+MIX = 128  # beats (32 bars) between cue 1 and 2, between 3 and 4, and between 4 and 5
+# cue number, detection key, beats before the key point (negative: after it)
 SPEC = [
     (1, "mixIn",  MIX),
     (2, "mixIn",  0),
     (3, "mixOut", MIX),
     (4, "mixOut", 0),
+    (5, "mixOut", -MIX),
 ]
-LETTERS = "ABCDE"  # cue n goes in hot cue slot n - 1 (A-D)
+LETTERS = "ABCDE"  # cue n goes in hot cue slot n - 1 (A-E)
 LABEL = {"mixIn": "mix in", "mixOut": "mix out"}
 
 
@@ -42,6 +43,7 @@ def build(result, grid, min_conf=0.6):
 
     Cues come in pairs (1+2 for mix in, 3+4 for mix out). A pair is dropped when its point wasn't found,
     its confidence is below min_conf, or the earlier cue would fall before the start of the grid.
+    Cue 5 goes with the mix-out pair and is left out on its own when it would fall past the end of the grid.
     confidence = the lowest confidence among the kept pairs (0 if none are kept).
     """
     times = grid["time"]
@@ -61,6 +63,8 @@ def build(result, grid, min_conf=0.6):
             if k != key:
                 continue
             i = base - minus
+            if i >= len(times):
+                warns.append(f"E: 32 bars after D is past the end of the track"); continue
             n = i - db_
             cues.append({"num": num, "slot": num - 1, "letter": LETTERS[num - 1], "key": key, "beat": i, "time": times[i],
                          "bar": n // 4 + 1, "beatInBar": n % 4 + 1})

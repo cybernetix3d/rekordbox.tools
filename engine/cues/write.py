@@ -40,7 +40,7 @@ def write_xml(path, tracks):
                    f'AverageBpm="{t["bpm"]:.2f}" Location={quoteattr(loc)}>')
         for s, bpm, b in _tempo_runs(t["grid"]):
             out.append(f'      <TEMPO Inizio="{s:.3f}" Bpm="{bpm:.2f}" Metro="4/4" Battito="{b}"/>')
-        for c in t["cues"]:  # hot cues A-D (Num 0-3), unnamed
+        for c in t["cues"]:  # hot cues A-E (Num 0-4), unnamed
             out.append(f'      <POSITION_MARK Name="" Type="0" Start="{c["time"]:.3f}" Num="{c["slot"]}"/>')
         out.append("    </TRACK>")
     out += ["  </COLLECTION>", "  <PLAYLISTS>", '    <NODE Type="0" Name="ROOT" Count="0"/>', "  </PLAYLISTS>", "</DJ_PLAYLISTS>"]
@@ -63,11 +63,11 @@ def _key(x):
 
 
 def write_db(tracks, db_path=None):
-    """Write the four cues as hot cues A-D in the live database, then read them back to check.
+    """Write the cues as hot cues A-E in the live database, then read them back to check.
 
     The caller must have checked rekordbox is closed and offered a backup. Per track (decision D12):
-    - hot cues and hot loops in slots A-D are replaced (including rekordbox's automatic A "1.1Bars"), unnamed,
-      coloured per cue once the colours are calibrated;
+    - hot cues and hot loops in slots A-E are replaced (including rekordbox's automatic A "1.1Bars"), unnamed,
+      coloured per cue once the colours are calibrated; E is cleared when the track gets no cue E;
     - leftovers from earlier versions of this tool are removed: hot cues named Kick, Bass in -64, ...; and any
       other cue at exactly the same millisecond as a new one (hot cue E from the B-E version, memory cues from
       the memory-cue version).
@@ -104,7 +104,7 @@ def write_db(tracks, db_path=None):
                 skipped.append({"title": t["title"], "reason": str(e)}); continue
             new_ms = {r.InMsec for r in rows}
             leftover = lambda x: x.InMsec in new_ms and x.OutMsec in (-1, None)
-            old = [x for x in c.Cues if is_old(x) or x.Kind in kinds[:4] or leftover(x)]
+            old = [x for x in c.Cues if is_old(x) or x.Kind in kinds[:5] or leftover(x)]
             for x in old:
                 db.delete(x)
             for row in rows:

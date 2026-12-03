@@ -11,7 +11,7 @@ Built for four-on-the-floor music, anchored to rekordbox's beat grid.
    - **Bass per beat**: 40–250 Hz energy between kicks, scaled per track, then the median per bar.
    - Otsu split of kicked bars into "kick only" and "kick + bass", with hysteresis (on at 50% of the gap, off at 35%). Runs under 8 bars are dropped.
    - `mix_points` picks the two anchors.
-3. `points.build`: the four cues, confidence filtering, seconds and bar.beat.
+3. `points.build`: the five cues, confidence filtering, seconds and bar.beat.
 
 ## The two anchors
 
@@ -24,7 +24,7 @@ A bar is "full" when it has a kick and bass of at least 0.7 × the on threshold.
 | `mixOut` (cue D) | latest phrase start at least 24 bars before the last full bar | 1.0 / 0.8 / 0.6 by distance (≤ 32 / ≤ 40 / more bars) |
 | | else the last drop that far from the end | 0.6 |
 
-`mixOut` is dropped if its 32-bar lead-in would overlap `mixIn`. Cues A and C sit 32 bars before B and D.
+`mixOut` is dropped if its 32-bar lead-in would overlap `mixIn`. Cues A and C sit 32 bars before B and D. Cue E sits 32 bars after D and goes with the mix-out pair; it's left out (with a note) when that is past the end of the beat grid, which doesn't affect the status.
 
 Each anchor's confidence is then capped at the kick confidence (grid agreement and how clearly the kicks stand out; 0.3 at most when the grid looks wrong). On well-gridded tracks the kick confidence is about 0.75–0.95, so the cap rarely bites; on a bad grid it takes both pairs below the default minimum.
 
@@ -32,7 +32,7 @@ Each anchor's confidence is then capped at the kick confidence (grid agreement a
 
 ## Status and what gets written
 
-`ok` means all four cues and confidence ≥ `cues.minConfidence`. Anything else is `review`, and `review` tracks are **not written** unless `--include-low` is passed. The menu has no equivalent.
+`ok` means all of A–D (E is optional) and confidence ≥ `cues.minConfidence`. Anything else is `review`, and `review` tracks are **not written** unless `--include-low` is passed. The menu has no equivalent.
 
 ## Known gaps
 

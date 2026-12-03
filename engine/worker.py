@@ -74,7 +74,7 @@ def cmd_analyse(req):
         CACHE_PATH.write_text(json.dumps(CACHE))
     min_conf = req.get("minConfidence", 0.6)
     cues, warns, conf = cuemod.build(res, grid, min_conf)
-    status = "ok" if len(cues) == 4 and conf >= min_conf else "review"
+    status = "ok" if sum(c["num"] <= 4 for c in cues) == 4 and conf >= min_conf else "review"  # E is optional
     out = {**info, **{k: res[k] for k in ("firstKick", "bassIn", "bassOut", "mixIn", "mixOut")}, "confidence": conf, "conf": res["conf"],
            "warnings": res["warnings"] + warns, "cues": cues, "status": status, "grid": grid, "plot": str(plot_path)}
     RESULTS[cid] = out

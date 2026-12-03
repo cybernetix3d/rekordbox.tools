@@ -35,4 +35,13 @@ assert f[0] is None and f[1] == {"keyClash": False, "bpmJumpPct": 0.8, "bpmJump"
 assert f[2]["keyClash"] and f[2]["bpmJump"]
 o = [{"bpm": 124, "camelot": "8A"}, {"bpm": 140, "camelot": "3B"}, {"bpm": 126, "camelot": "9A"}, {"bpm": 125, "camelot": "8B"}]
 assert setlist.suggest_order(o) == [0, 3, 2, 1], setlist.suggest_order(o)
+# cue points: E is 32 bars (128 beats) after D, and left out when that is past the end of the grid
+from cues import points
+grid = lambda n: {"beat": [i % 4 + 1 for i in range(n)], "time": [i * 0.5 for i in range(n)]}
+res = {"mixIn": 160, "mixOut": 300, "conf": {"mixIn": 1.0, "mixOut": 1.0}}
+cues, warns, conf = points.build(res, grid(500))
+assert [(c["letter"], c["beat"]) for c in cues] == [("A", 32), ("B", 160), ("C", 172), ("D", 300), ("E", 428)], cues
+assert cues[-1]["slot"] == 4 and cues[-1]["bar"] == 108 and not warns and conf == 1.0
+cues, warns, _ = points.build(res, grid(428))
+assert [c["letter"] for c in cues] == list("ABCD") and warns == ["E: 32 bars after D is past the end of the track"], (cues, warns)
 print("ok")
