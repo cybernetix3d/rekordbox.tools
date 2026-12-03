@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "start": "node cli/index.mjs",
+    "test": ".venv/bin/python -I tests/test_tools.py",
     "kinds": ".venv/bin/python engine/cues/calibrate.py kinds",
     "colours": ".venv/bin/python engine/cues/calibrate.py colours"
   },

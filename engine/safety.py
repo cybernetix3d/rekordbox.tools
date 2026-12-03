@@ -25,3 +25,17 @@ def backup():
         if src.exists():
             shutil.copytree(src, dst / rel, symlinks=True)
     return str(dst)
+
+
+def list_backups():
+    """Backup folders, oldest first (their names are timestamps)."""
+    d = L.ROOT / "backup"
+    return sorted(p for p in d.iterdir() if p.is_dir()) if d.exists() else []
+
+
+def prune_backups(keep):
+    """Delete all but the newest `keep` backups. Returns the deleted paths."""
+    old = list_backups()[:-keep] if keep > 0 else []
+    for p in old:
+        shutil.rmtree(p)
+    return [str(p) for p in old]

@@ -21,7 +21,7 @@ import rekordbox as L
 def _find(title, has):
     from pyrekordbox.masterdb.models import DjmdContent
     q = title.lower()
-    db = L.open_db()
+    db = L.open_db(L.copy_db("calibrate.db"))  # its own copy: the worker keeps master.copy.db open
     hits = [c for c in db.query(DjmdContent).all() if q in (c.Title or "").lower() and has(c)]
     return hits
 

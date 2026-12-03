@@ -1,5 +1,6 @@
 // Analyse playlists and set hot cues A–D.
 import prompts from "prompts";
+import { loadConfig } from "../config.mjs";
 import { offerBackup, pickPlaylists, waitForRekordboxClosed } from "../ui.mjs";
 
 // seeded shuffle (mulberry32)
@@ -47,8 +48,40 @@ export async function run(w, opt, onCancel) {
     const r = rng(opt.seed);
     todo = todo.map((t) => [r(), t]).sort((a, b) => a[0] - b[0]).slice(0, opt.sample).map((x) => x[1]);
   }
+  console.log(`${tracks.length} tracks, ${missingFiles} missing files, ${noGrid} without a grid.`);
+
+  // more than one hot cue means someone set them (rekordbox only adds one, on the first beat): ask before replacing
+  const handSet = mode === "dry" ? [] : todo.filter((t) => t.existingCues.length > 1);
+  if (handSet.length) {
+    const cueList = (t) => t.existingCues.map((c) => "ABCDEFGH"[c.slot] ?? "?").join("");
+    let keep = new Set(handSet);
+    if (opt.overwrite) keep = new Set();
+    else if (!opt.yes) {
+      console.log(`\n${handSet.length} of these tracks already have more than one hot cue:`);
+      for (const t of handSet.slice(0, 15)) console.log(`  - ${t.artist} – ${t.title}  (${cueList(t)})`);
+      if (handSet.length > 15) console.log(`  … and ${handSet.length - 15} more`);
+      const { how } = await prompts({
+        type: "select", name: "how", message: "Tracks that already have hot cues",
+        choices: [
+          { title: "Skip them (keep their hot cues)", value: "skip" },
+          { title: "Overwrite hot cues A–D on all of them", value: "all" },
+          { title: "Choose which to overwrite", value: "pick" },
+        ],
+      }, { onCancel });
+      if (how === "all") keep = new Set();
+      if (how === "pick") {
+        const { ids } = await prompts({
+          type: "multiselect", name: "ids", message: "Overwrite which?", instructions: false, hint: "space to tick, enter to go",
+          choices: handSet.map((t) => ({ title: `${t.artist} – ${t.title}  (${cueList(t)})`, value: t.contentId })),
+        }, { onCancel });
+        keep = new Set(handSet.filter((t) => !(ids ?? []).includes(t.contentId)));
+      }
+    }
+    todo = todo.filter((t) => !keep.has(t));
+    if (keep.size) console.log(`Skipping ${keep.size} track(s) that already have hot cues${opt.yes && !opt.overwrite ? " (--overwrite to include them)" : ""}.`);
+  }
   const replacing = todo.filter((t) => t.existingCues.some((c) => c.slot <= 3)).length;
-  console.log(`${tracks.length} tracks, ${missingFiles} missing files, ${noGrid} without a grid, ${replacing} with hot cues A–D that will be replaced; analysing ${todo.length}.`);
+  console.log(`Analysing ${todo.length} track(s)${replacing && mode !== "dry" ? `; existing hot cues in A–D are replaced on ${replacing} of them` : ""}.`);
   if (!opt.yes && mode !== "dry") {
     const { ok } = await prompts({ type: "confirm", name: "ok", message: `Continue (${mode})?`, initial: true }, { onCancel });
     if (!ok) return;
@@ -58,7 +91,7 @@ export async function run(w, opt, onCancel) {
   for (const [i, t] of todo.entries()) {
     const label = `[${i + 1}/${todo.length}] ${t.artist} – ${t.title}`;
     try {
-      const r = await w.call("analyse", { contentId: t.contentId });
+      const r = await w.call("analyse", { contentId: t.contentId, minConfidence: loadConfig().cues.minConfidence });
       results.push(r);
       const c = Object.fromEntries(r.cues.map((x) => [x.num, x]));
       console.log(`${label} … mix in ${bb(c[1])} → ${bb(c[2])}, mix out ${bb(c[3])} → ${bb(c[4])} (${r.confidence})${r.status === "ok" ? "" : " [" + r.status + "]"}`);

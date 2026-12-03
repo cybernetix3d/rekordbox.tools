@@ -2,13 +2,13 @@
 import hashlib, json, os, sys, time, traceback
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import rekordbox as L, safety
+import health, playlist, rekordbox as L, safety, sync
 from cues import audio, calibrate, detect, plot, points as cuemod, report, write as writer
 
 OUT = L.REPORTS
 OUT.mkdir(parents=True, exist_ok=True)
 L.CACHE.mkdir(parents=True, exist_ok=True)
-STATE = {"db": None}
+STATE = {"db": None, "stamp": None}
 CACHE_PATH = L.CACHE / "cache.json"
 CACHE = json.loads(CACHE_PATH.read_text()) if CACHE_PATH.exists() else {}
 RESULTS = {}  # contentId -> full analysis incl. plot path
@@ -17,9 +17,18 @@ DETECT_VER = hashlib.md5(open(detect.__file__, "rb").read() + open(cuemod.__file
 CACHE = {k: v for k, v in CACHE.items() if k.startswith(DETECT_VER + "|")}  # drop results from older detectors
 
 
+def _live_stamp():
+    return tuple(os.path.getmtime(p) if os.path.exists(p) else 0
+                 for p in (L.RB_DIR / "master.db", L.RB_DIR / "master.db-wal"))
+
+
 def db():
-    if STATE["db"] is None:
-        STATE["db"] = L.open_db()
+    """A copy of the library, taken again whenever the live database has changed (rekordbox or a sync wrote to it)."""
+    stamp = _live_stamp()
+    if STATE["db"] is None or stamp != STATE["stamp"]:
+        if STATE["db"] is not None:
+            STATE["db"].close()
+        STATE["db"], STATE["stamp"] = L.open_db(), stamp
     return STATE["db"]
 
 
@@ -110,6 +119,53 @@ def cmd_backup(_):
     return safety.backup()
 
 
+def cmd_playlist_details(req):
+    """One playlist for the analysis table; also writes the HTML report."""
+    d = playlist.details(db(), req["playlistId"], req.get("lastTrackEnd", "D"), req.get("maxBpmJumpPct", 4))
+    name = req.get("name") or "Playlist"
+    safe = "".join(ch if ch.isalnum() or ch in " -_" else "_" for ch in name).strip()
+    d["html"] = str(OUT / f'playlist-{safe}-{time.strftime("%Y%m%d-%H%M%S")}.html')
+    playlist.html(d["html"], name, d, req.get("keyNotation", "camelot"))
+    return d
+
+
+def cmd_playlist_tree(_):
+    return L.playlist_tree(db())
+
+
+def cmd_music_folders(req):
+    return sync.folder_tree(req["musicFolder"], req.get("audioExtensions", []))
+
+
+def cmd_health(req):
+    r = health.check(db(), req.get("musicFolder"), req.get("audioExtensions", []), req.get("keepBackups", 10), req.get("ignore", []),
+                     req.get("ignoreFolders", []))
+    out = str(OUT / f'health-{time.strftime("%Y%m%d-%H%M%S")}.html')
+    health.html(out, r)
+    return {**health.summary(r), "html": out}
+
+
+def cmd_prune_backups(req):
+    return safety.prune_backups(int(req["keep"]))
+
+
+def _sync_args(req):
+    return req["musicFolder"], req.get("audioExtensions", []), req.get("syncPlaylistFolder", ""), req.get("ignorePlaylists", [])
+
+
+def cmd_sync_plan(req):
+    return sync.plan(db(), *_sync_args(req), req.get("relocate", True), req.get("ignoreFolders", []))
+
+
+def cmd_sync_apply(req):
+    """target "rehearsal": a fresh copy of the library (nothing in rekordbox changes); "live": the real master.db."""
+    if safety.rekordbox_running():
+        raise RuntimeError("rekordbox is running — close it first")
+    path = L.copy_db("rehearsal.db") if req["target"] == "rehearsal" else L.RB_DIR / "master.db"
+    return sync.apply(path, *_sync_args(req), req["paths"], req.get("remove", False), req.get("relocate", True),
+                      req.get("ignoreFolders", []))
+
+
 def cmd_calibrate_kinds(req):
     title, rows, kinds = calibrate.learn_kinds(req["title"])
     return {"title": title, "kinds": kinds}
@@ -122,7 +178,10 @@ def cmd_calibrate_colours(req):
 
 CMDS = {"list_playlists": cmd_list_playlists, "list_tracks": cmd_list_tracks,
         "analyse": cmd_analyse, "write_cues": cmd_write_cues, "preflight": cmd_preflight,
-        "backup": cmd_backup, "calibrate_kinds": cmd_calibrate_kinds, "calibrate_colours": cmd_calibrate_colours}
+        "backup": cmd_backup, "calibrate_kinds": cmd_calibrate_kinds, "calibrate_colours": cmd_calibrate_colours,
+        "playlist_details": cmd_playlist_details,
+        "health": cmd_health, "prune_backups": cmd_prune_backups,
+        "sync_plan": cmd_sync_plan, "playlist_tree": cmd_playlist_tree, "music_folders": cmd_music_folders, "sync_apply": cmd_sync_apply}
 
 
 def main():

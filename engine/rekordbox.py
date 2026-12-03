@@ -1,11 +1,13 @@
 """Read-only access to the rekordbox library (a copy of master.db) and analysis files."""
-import os, shutil, warnings
+import logging, os, shutil, warnings
 from pathlib import Path
 
 warnings.filterwarnings("ignore")
 from pyrekordbox import MasterDatabase
 from pyrekordbox.anlz import AnlzFile
-import config
+# after the import: pyrekordbox sets its own level when it loads. Hides e.g. "No masterPlaylists6.xml" for our copy
+logging.getLogger("pyrekordbox").setLevel(logging.ERROR)
+import config, keys
 
 RB_DIR = config.rekordbox_dir()
 ROOT = config.ROOT
@@ -13,9 +15,12 @@ CACHE = ROOT / "out/cache"     # copy of master.db, analysis cache, plots
 REPORTS = ROOT / "out/reports" # CSV, XML and HTML reports
 
 
-def copy_db():
+def copy_db(name="master.copy.db"):
     CACHE.mkdir(parents=True, exist_ok=True)
-    dst = CACHE / "master.copy.db"
+    dst = CACHE / name
+    for ext in ("-wal", "-shm"):  # a stale -wal from an earlier copy would be replayed over the new copy
+        if os.path.exists(str(dst) + ext):
+            os.remove(str(dst) + ext)
     shutil.copy2(RB_DIR / "master.db", dst)
     for ext in ("-wal", "-shm"):
         s = RB_DIR / ("master.db" + ext)
@@ -47,6 +52,19 @@ def list_playlists(db):
         out.append({"id": str(p.ID), "name": p.Name, "path": path(p),
                     "trackCount": len(db.get_playlist_contents(p).all())})
     return sorted(out, key=lambda x: x["path"].lower())
+
+
+def playlist_tree(db):
+    """Every playlist and playlist folder in rekordbox as {path, folder}, sorted by path (for the ignore list in Settings)."""
+    pls, path = _playlist_paths(db)
+    out = [{"path": path(p), "folder": p.Attribute == 1} for p in pls.values()
+           if p.Attribute in (0, 1) and p.Name != "CUE Analysis Playlist"]
+    return sorted(out, key=lambda x: x["path"].lower())
+
+
+def is_ignored(path, ignore):
+    """True for an ignored playlist, or anything inside an ignored playlist folder."""
+    return any(path == i or path.startswith(i.rstrip("/") + "/") for i in ignore)
 
 
 def _anlz(db_content, ext):
@@ -125,7 +143,8 @@ def track_info(db, c, load=True):
         "contentId": str(c.ID), "title": c.Title,
         "artist": c.Artist.Name if c.Artist else "",
         "path": path, "format": os.path.splitext(path)[1].lstrip(".").lower(),
-        "bpm": (c.BPM or 0) / 100, "exists": os.path.exists(path),
+        "bpm": (c.BPM or 0) / 100, "exists": os.path.exists(path), "length": c.Length or 0,
+        "camelot": keys.camelot(c.Key.ScaleName if c.Key else None),
         "analysed": bool(c.AnalysisDataPath), "existingCues": hot_cues(c),
         "memoryCues": memory_cues(c),
     }
@@ -143,3 +162,10 @@ def list_tracks(db, playlist_ids):
             seen.add(str(c.ID))
             out.append(track_info(db, c))
     return out
+
+
+def playlist_tracks(db, playlist_id):
+    """The tracks of one playlist in playlist order (repeats kept), as track_info dicts."""
+    from pyrekordbox.masterdb.models import DjmdSongPlaylist
+    songs = db.query(DjmdSongPlaylist).filter(DjmdSongPlaylist.PlaylistID == str(playlist_id)).all()
+    return [track_info(db, s.Content) for s in sorted(songs, key=lambda s: s.TrackNo or 0) if s.Content]
