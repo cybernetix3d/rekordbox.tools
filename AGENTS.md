@@ -6,7 +6,7 @@ A terminal toolbox for a rekordbox 7 library: hot cue detection, folder-to-playl
 
 This code writes to the user's own rekordbox collection (`~/Library/Pioneer/rekordbox/master.db`), which holds years of hand-set cues and history.
 
-- Never run anything that writes to the live library unless the user asks for that specific write. That includes `npm start` flows with `--yes`, `sync_apply` with `target: "live"`, `write_cues` with `mode: "db"`, and calling `write_db()` or `sync.apply()` without a copy's path.
+- Never run anything that writes to the live library unless the user asks for that specific write. That includes `npm start` flows with `--yes`, `sync_apply`, `create_playlist` or `write_intensity` with `target: "live"`, `write_cues` with `mode: "db"`, and calling `write_db()`, `sync.apply()`, `playlists.create()` or `comments.write()` without a copy's path.
 - Test writes against a copy: see [.claude/rules/library-safety.md](.claude/rules/library-safety.md).
 - Never delete or edit anything in `backup/`.
 
@@ -23,7 +23,7 @@ Setup: `npm install`, `python3.11 -m venv .venv`, `.venv/bin/python -m pip insta
 
 The menu is built on `prompts` and can't be driven from a non-interactive shell. To check engine behaviour, import the modules from a script, or pipe JSON lines to the worker (see [docs/architecture.md](docs/architecture.md)).
 
-`npm test` doesn't cover detection, cue writing, sync, health or the CLI. Say so when a change touches those.
+`npm test` doesn't cover detection, intensity features, cue writing, sync, playlist creation, health or the CLI. Say so when a change touches those.
 
 ## Docs
 
@@ -32,6 +32,7 @@ The menu is built on `prompts` and can't be driven from a non-interactive shell.
 | [docs/architecture.md](docs/architecture.md) | the CLI/worker boundary, worker commands, config, caches |
 | [docs/rekordbox-library.md](docs/rekordbox-library.md) | anything that reads or writes `master.db` or analysis files |
 | [docs/cue-detection.md](docs/cue-detection.md) | `engine/cues/` |
+| [docs/intensity.md](docs/intensity.md) | `engine/intensity.py`, the rating and ordering in `engine/setlist.py` |
 
 ## Conventions
 

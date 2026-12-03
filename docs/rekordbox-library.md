@@ -19,6 +19,8 @@ Backups also take `~/Library/Application Support/Pioneer/rekordbox6` and `rekord
 
 **Playlists**: `Attribute` 0 is a playlist, 1 a folder, anything else a smart list. `ParentID` is `"root"` at the top. `"CUE Analysis Playlist"` is rekordbox's own and is hidden everywhere. `DjmdSongPlaylist.TrackNo` is the order and must stay gapless.
 
+`Commnt` is the comment column. Playlist analysis owns it: `"Playlist": 3, "Other": 1`, one intensity rating per playlist name (`comments.py`). Writing a rating drops any other text in it.
+
 **`DjmdCue`**:
 
 | Field | Meaning |
@@ -37,5 +39,6 @@ Backups also take `~/Library/Application Support/Pioneer/rekordbox6` and `rekord
 - **Cue writes replace** everything in slots A–E (E is cleared when a track gets no cue E), hot cues named by earlier versions of this tool (`OLD_CUE_NAMES`), and any non-loop cue at the same millisecond as a new one. "D12" in the `write_db` docstring is a decision number with no log in this repo.
 - **IDs are text.** Some pyrekordbox helpers insert numbers, which breaks the flush; `sync.py` has its own row builders.
 - **Relocating** a track updates `FolderPath`, `FileNameL` (and `OrgFolderPath` if it matched) in the database, then the path inside its analysis files after the commit. If the second step fails, the database is already changed: restore the backup.
+- **Creating playlists** (`playlists.py`, and sync) uses pyrekordbox's `create_playlist_folder`, `create_playlist` and `add_to_playlist`, then one commit. Names are matched by full path (`folder/name`), so the same name can exist in another folder.
 - **Newly added tracks** are unanalysed: no beat grid or key until rekordbox analyses them.
 - **XML export** carries tempo and hot cues only, without colours.

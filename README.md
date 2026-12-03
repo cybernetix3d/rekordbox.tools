@@ -6,8 +6,9 @@ A toolbox for your rekordbox library, built for four-on-the-floor dance music. R
 | ------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
 | 🎯 Analyse playlists and set hot cues | Finds each track's drop and where its bass ends, and writes mix-in and mix-out hot cues A–E                   |
 | 📁 Sync folders to playlists          | Mirrors your music folder as rekordbox playlists: new folders, new files, moved files and removed files       |
-| 📊 Playlist analysis                  | A colour-coded table of BPM, key and length, harmonic and BPM flow, a suggested order and the set time        |
+| 📊 Playlist analysis                  | BPM, key, length and an intensity rating per track, flow, the set time, and a suggested order you can save as a playlist |
 | 🩺 Library health report              | Missing files, likely duplicates, tracks without a key or hot cues, files rekordbox doesn't have, old backups |
+| 🛟 Back up rekordbox                  | Copies your rekordbox library and settings into `backup/`, and prints the command to restore it               |
 | ⚙️ Settings                          | Your music folder and the options below, plus the hot cue calibration                                         |
 
 Everything that writes to rekordbox waits for rekordbox to be closed, offers a backup first and reads its changes back to check them.
@@ -89,7 +90,15 @@ Then pick which folders and playlists to sync. The changes are rehearsed on a co
 
 ## 📊 Playlist analysis
 
-Pick a playlist for a table of every track with its BPM, key (coloured by its place on the Camelot wheel), length and whether it has hot cues A–D. A **Flow** column flags a key that clashes with the previous track, or a BPM jump above the limit in Settings. Below the table: the total length, the average BPM, a suggested order (harmonically compatible first, then the closest BPM; it isn't saved) and the estimated set time. The same report is saved as an HTML page.
+Pick a playlist, then choose whether to rate intensity, and whether to write it to the rekordbox comments. You get a table of every track with its **intensity** (1–5, when rated), BPM, key (coloured by its place on the Camelot wheel), length and whether it has hot cues A–D. A **Flow** column flags a key that clashes with the previous track, or a BPM jump above the limit in Settings. Below the table: the total length, the average BPM, the estimated set time and a suggested order. The same report is saved as an HTML page.
+
+**Intensity.** 1 is soft and melodic, 5 is banging. Each track's main section (the bars with kick and bass, not the intro or breakdowns) is scored on how pronounced the kick and hi-hats are, how busy the percussion is, how little melody there is, how much the bassline rolls, and its BPM. Each of those scores 1–5 by where the track ranks in the playlist, and their average is stretched so the playlist runs from 1 to 5. So the ratings compare tracks within one playlist: a playlist of bangers still has 1s. The first run takes about 4 seconds a track; the results are cached. Tracks with a missing file or no beat grid aren't rated. Hover a rating in the HTML report for its parts, and press ▶ next to any track to preview it from its drop (hot cue B, or a third of the way in). The browser plays the file from your disk; Chrome can't play AIFF, Safari can. More in [docs/intensity.md](docs/intensity.md).
+
+**Suggested order.** Without intensity: harmonically compatible keys first, then the closest BPM, starting from the playlist's first track (shown only when it differs from the playlist). With intensity, an arc from 1 at the start to 5 three quarters of the way through, easing back to about 3 at the end. A playlist of mostly soft tracks gets a longer warm-up rather than a soft ending. Intensity matters most, then keeping keys harmonic, then small BPM jumps. To keep it from sounding flat, it avoids playing more than three tracks in a row in the same key, moving to a neighbouring key when one fits. Unrated tracks are left out and listed below it. (With fewer than three rated tracks it falls back to keys and BPM only.)
+
+**Intensity in rekordbox comments.** If you chose to write it, each rated track's comment gets its rating for this playlist, named after the playlist: `"Psytech": 3, "Psytrance": 1` for a track rated in two playlists. That way you can see it in rekordbox and on the decks. The comment becomes the tool's own field: any other text in it (usually links and promo notices from the file tags) is replaced. A track that already has a rating for the playlist keeps it and isn't analysed again, whether or not you write this time. To have a track rated again, delete its entry from the comment.
+
+**Saving it.** After the report, you're asked whether to create the suggested order as a playlist in rekordbox. It goes in the playlist folder from Settings (`!Rekordbox Tools` by default, created if it isn't there), named after the original playlist. If that name is taken in the folder, you're asked for another. The comments and the new playlist are written together. As with sync, rekordbox must be closed, one backup is offered, and each write is rehearsed on a copy, then read back.
 
 **Set time.** Each mix is 32 bars: the outgoing track's C → D plays over the incoming track's A → B. So the first track plays A → D, every later track B → D, and the last track ends at D (or plays to the end; see Settings). Every track is pitched to the average BPM (rounded), so a stretch of t seconds in a track lasts t × track BPM ÷ average BPM in the set:
 
@@ -119,13 +128,14 @@ Saved in `config.json` in the project folder (gitignored).
 | Backups to keep when pruning                     | 10                             | Used by the health report                                                                                                                                   |
 | Key notation                                     | Camelot                        | Camelot (8A) or musical (Am)                                                                                                                                |
 | Set time: last track ends at                     | hot cue D                      | Or the end of the track                                                                                                                                     |
+| rekordbox playlist folder for suggested orders  | `!Rekordbox Tools`             | Where playlist analysis saves a suggested order (created when missing; empty = top level; `A/B` for a folder inside a folder)                                |
 | Flow: flag BPM jumps above                       | 4%                             |                                                                                                                                                             |
 | Hot cues: minimum confidence                     | 0.6                            | Cue pairs below this are skipped, and the track needs review                                                                                                |
 | rekordbox library folder                         | `~/Library/Pioneer/rekordbox`  | Where rekordbox keeps `master.db`                                                                                                                           |
 
 ## 🛟 Backups
 
-Before any write you're offered a backup of your library in `backup/`. After a write, the tool prints the command to undo it:
+Before any write you're offered a backup of your library in `backup/`, and **Back up rekordbox** in the menu makes one whenever you like (rekordbox must be closed). Each backup holds `~/Library/Pioneer/rekordbox` plus rekordbox's settings folders in Application Support. After a write or a backup, the tool prints the command to restore it:
 
 ```bash
 rsync -a --delete "backup/<date>/Library-Pioneer/rekordbox/" ~/Library/Pioneer/rekordbox/
@@ -137,7 +147,7 @@ rsync -a --delete "backup/<date>/Library-Pioneer/rekordbox/" ~/Library/Pioneer/r
 cli/            Node: the menu and prompts (commands/ holds one file per tool)
 engine/         Python worker: rekordbox library access, sync, playlist analysis, health, backups, report pages
 engine/cues/    the hot cue tool: audio decoding, detection, cue points, writers, calibration
-tests/          npm test: keys and set time maths
+tests/          npm test: keys, set time maths, intensity rating and ordering
 out/            generated: cache/ (library copy, analysis cache, plots) and reports/
 config.json     your settings and hot cue calibration (gitignored)
 ```

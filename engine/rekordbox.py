@@ -7,7 +7,7 @@ from pyrekordbox import MasterDatabase
 from pyrekordbox.anlz import AnlzFile
 # after the import: pyrekordbox sets its own level when it loads. Hides e.g. "No masterPlaylists6.xml" for our copy
 logging.getLogger("pyrekordbox").setLevel(logging.ERROR)
-import config, keys
+import comments, config, keys
 
 RB_DIR = config.rekordbox_dir()
 ROOT = config.ROOT
@@ -147,6 +147,7 @@ def track_info(db, c, load=True):
         "camelot": keys.camelot(c.Key.ScaleName if c.Key else None),
         "analysed": bool(c.AnalysisDataPath), "existingCues": hot_cues(c),
         "memoryCues": memory_cues(c),
+        "intensityTags": comments.parse(c.Commnt),  # {playlist name: 1-5} written by playlist analysis
     }
     return info
 

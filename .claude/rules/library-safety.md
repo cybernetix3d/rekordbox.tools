@@ -28,9 +28,11 @@ Copy the library into the scratchpad or `out/cache/`, then pass that path:
 path = rekordbox.copy_db("scratch.db")
 write.write_db(tracks, db_path=path)   # engine/cues/write.py
 sync.apply(path, root, exts, sync_folder, ignore, paths, remove, relocate, skip)
+playlists.create(path, folder, name, content_ids)
+comments.write(path, playlist_name, {content_id: rating})
 ```
 
-- Always pass the path. Both functions, or their worker commands, can target the live library.
+- Always pass the path. All four, or their worker commands, can target the live library.
 - pyrekordbox refuses to commit while rekordbox is running, copies included.
 - A copy has no `share/` folder beside it, so relocated tracks' analysis files aren't rewritten. That part can't be rehearsed.
 - Analysis files are read from the live `share/` folder (`rekordbox.RB_DIR`), whichever database is open.

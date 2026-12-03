@@ -2,7 +2,7 @@
 import hashlib, json, os, sys, time, traceback
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import health, playlist, rekordbox as L, safety, sync
+import comments, health, intensity, playlist, playlists, rekordbox as L, safety, sync
 from cues import audio, calibrate, detect, plot, points as cuemod, report, write as writer
 
 OUT = L.REPORTS
@@ -15,6 +15,11 @@ RESULTS = {}  # contentId -> full analysis incl. plot path
 # cache entries are tied to the detector's source, so editing detect.py invalidates them without a manual bump
 DETECT_VER = hashlib.md5(open(detect.__file__, "rb").read() + open(cuemod.__file__, "rb").read()).hexdigest()[:10]
 CACHE = {k: v for k, v in CACHE.items() if k.startswith(DETECT_VER + "|")}  # drop results from older detectors
+# intensity features: their own cache, invalidated the same way by a hash of intensity.py
+INT_PATH = L.CACHE / "intensity.json"
+INT_VER = hashlib.md5(open(intensity.__file__, "rb").read()).hexdigest()[:10]
+INT_CACHE = json.loads(INT_PATH.read_text()) if INT_PATH.exists() else {}
+INT_CACHE = {k: v for k, v in INT_CACHE.items() if k.startswith(INT_VER + "|")}
 
 
 def _live_stamp():
@@ -119,9 +124,35 @@ def cmd_backup(_):
     return safety.backup()
 
 
+def _intensity(cid, compute=True):
+    """Intensity features of one track (cached): {features} or {skipped: reason}. compute=False only looks in the
+    cache (for tracks whose rating is already in their comment)."""
+    c = db().get_content(ID=cid)
+    if not c.FolderPath or not os.path.exists(c.FolderPath):
+        return {"skipped": "file missing"}
+    grid = L.load_grid(c)
+    if not grid or len(grid["time"]) < 64:
+        return {"skipped": "no beat grid"}
+    key = f'{INT_VER}|{cid}|{os.path.getmtime(c.FolderPath)}|{hashlib.md5(json.dumps(grid["time"]).encode()).hexdigest()}'
+    if key not in INT_CACHE and not compute:
+        return {"skipped": "not analysed"}
+    if key not in INT_CACHE:
+        f = intensity.features(audio.decode(c.FolderPath, intensity.SR), grid)
+        INT_CACHE[key] = {"features": f} if f else {"skipped": "track too short"}
+        INT_PATH.write_text(json.dumps(INT_CACHE))
+    return INT_CACHE[key]
+
+
+def cmd_intensity(req):
+    """Analyse one track's intensity features (the CLI calls this per track to show progress)."""
+    return _intensity(req["contentId"])
+
+
 def cmd_playlist_details(req):
-    """One playlist for the analysis table; also writes the HTML report."""
-    d = playlist.details(db(), req["playlistId"], req.get("lastTrackEnd", "D"), req.get("maxBpmJumpPct", 4))
+    """One playlist for the analysis table and the suggested order, with intensity unless rateIntensity is false;
+    also writes the HTML report."""
+    d = playlist.details(db(), req["playlistId"], req.get("lastTrackEnd", "D"), req.get("maxBpmJumpPct", 4),
+                         _intensity if req.get("rateIntensity", True) else None, req.get("tagName"))
     name = req.get("name") or "Playlist"
     safe = "".join(ch if ch.isalnum() or ch in " -_" else "_" for ch in name).strip()
     d["html"] = str(OUT / f'playlist-{safe}-{time.strftime("%Y%m%d-%H%M%S")}.html')
@@ -166,6 +197,27 @@ def cmd_sync_apply(req):
                       req.get("ignoreFolders", []))
 
 
+def cmd_playlist_check(req):
+    """Why a playlist called `name` can't be created in `folder`, or null if it can."""
+    return playlists.check(db(), req.get("folder", ""), req["name"])
+
+
+def cmd_create_playlist(req):
+    """target "rehearsal": a fresh copy of the library (nothing in rekordbox changes); "live": the real master.db."""
+    if safety.rekordbox_running():
+        raise RuntimeError("rekordbox is running — close it first")
+    path = L.copy_db("rehearsal.db") if req["target"] == "rehearsal" else L.RB_DIR / "master.db"
+    return playlists.create(path, req.get("folder", ""), req["name"], req["contentIds"])
+
+
+def cmd_write_intensity(req):
+    """Write {contentId: 1-5} for playlist `name` into the comments. target "rehearsal" or "live", as create_playlist."""
+    if safety.rekordbox_running():
+        raise RuntimeError("rekordbox is running — close it first")
+    path = L.copy_db("rehearsal.db") if req["target"] == "rehearsal" else L.RB_DIR / "master.db"
+    return comments.write(path, req["name"], req["ratings"])
+
+
 def cmd_calibrate_kinds(req):
     title, rows, kinds = calibrate.learn_kinds(req["title"])
     return {"title": title, "kinds": kinds}
@@ -181,7 +233,9 @@ CMDS = {"list_playlists": cmd_list_playlists, "list_tracks": cmd_list_tracks,
         "backup": cmd_backup, "calibrate_kinds": cmd_calibrate_kinds, "calibrate_colours": cmd_calibrate_colours,
         "playlist_details": cmd_playlist_details,
         "health": cmd_health, "prune_backups": cmd_prune_backups,
-        "sync_plan": cmd_sync_plan, "playlist_tree": cmd_playlist_tree, "music_folders": cmd_music_folders, "sync_apply": cmd_sync_apply}
+        "sync_plan": cmd_sync_plan, "playlist_tree": cmd_playlist_tree, "music_folders": cmd_music_folders, "sync_apply": cmd_sync_apply,
+        "intensity": cmd_intensity, "playlist_check": cmd_playlist_check, "create_playlist": cmd_create_playlist,
+        "write_intensity": cmd_write_intensity}
 
 
 def main():

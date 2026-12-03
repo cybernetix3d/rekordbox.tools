@@ -11,6 +11,7 @@ const FILE = path.join(root, "config.json");
 export const DEFAULTS = {
   musicFolder: "",
   syncPlaylistFolder: "",
+  suggestedPlaylistFolder: "!Rekordbox Tools", // playlist analysis saves suggested orders here ("" = top level)
   audioExtensions: ["mp3", "wav", "aiff", "aif", "flac", "m4a"],
   sync: { defaultMode: "add" },
   ignorePlaylists: [], // rekordbox playlists and playlist folders: hidden everywhere, never changed by sync

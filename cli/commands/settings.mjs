@@ -14,6 +14,7 @@ const SETTINGS = [
   { key: "keepBackups", label: "Backups to keep when pruning", type: "number", min: 1 },
   { key: "keyNotation", label: "Key notation", type: "select", choices: [["camelot", "Camelot (8A)"], ["musical", "Musical (Am)"]] },
   { key: "setTime.lastTrackEnd", label: "Set time: last track ends at", type: "select", choices: [["D", "Hot cue D"], ["end", "The end of the track"]] },
+  { key: "suggestedPlaylistFolder", label: "rekordbox playlist folder for suggested orders (empty = top level)", type: "text" },
   { key: "flow.maxBpmJumpPct", label: "Flow: flag BPM jumps above (%)", type: "number", min: 0, float: true },
   { key: "cues.minConfidence", label: "Hot cues: minimum confidence (0–1)", type: "number", min: 0, max: 1, float: true },
   { key: "rekordboxDir", label: "rekordbox library folder (restart to apply)", type: "folder" },

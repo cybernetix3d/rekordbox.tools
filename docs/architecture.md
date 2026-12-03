@@ -7,7 +7,10 @@ engine/worker.py ── one request at a time
       ├── rekordbox.py   reads (from a copy), analysis files
       ├── sync.py        folders → playlists (plan, apply)
       ├── cues/          decode → detect → points → write / report / plot
-      ├── playlist.py    analysis table and report (setlist.py, keys.py)
+      ├── intensity.py   intensity features of one track
+      ├── playlist.py    analysis table and report (setlist.py: rating, order; keys.py)
+      ├── playlists.py   create a playlist (the suggested order)
+      ├── comments.py    intensity ratings in the comment field (read, write)
       ├── health.py      health report
       ├── safety.py      rekordbox running? backups, pruning
       └── pages.py       shared HTML report design
@@ -32,7 +35,11 @@ echo '{"id":1,"cmd":"preflight"}' | .venv/bin/python -I engine/worker.py
 | `music_folders` | folder tree of the music folder | nothing |
 | `analyse` | detect one track's cues | cache, plot |
 | `write_cues` | CSV and report; XML or database by `mode` (`dry`, `xml`, `db`) | `out/`; **library** when `db` |
-| `playlist_details` | playlist analysis and HTML report | `out/reports` |
+| `intensity` | one track's intensity features | cache |
+| `playlist_details` | playlist analysis, intensity ratings, suggested order and HTML report | `out/reports` |
+| `playlist_check` | why a playlist name can't be used in a folder, or null | nothing |
+| `write_intensity` | `target: "rehearsal"` or `"live"`: `{contentId: 1-5}` into the comments under the playlist's name | copy, or **library** |
+| `create_playlist` | `target: "rehearsal"` or `"live"`: folder (if missing) and playlist in the given order | copy, or **library** |
 | `health` | health report | `out/reports` |
 | `sync_plan` | compare music folder with playlists | nothing |
 | `sync_apply` | `target: "rehearsal"` or `"live"` | copy, or **library** |
@@ -49,6 +56,7 @@ echo '{"id":1,"cmd":"preflight"}' | .venv/bin/python -I engine/worker.py
 | `config.json` | settings (written by Node) and calibration `hotcueKinds`, `hotcueColours` (written by Python) |
 | `out/cache/master.copy.db` | the worker's read copy, retaken when the live `master.db` or its `-wal` changes |
 | `out/cache/cache.json`, `plots/` | detection results, keyed by detector hash, track, file mtime and beat grid |
+| `out/cache/intensity.json` | intensity features, keyed the same way by a hash of `intensity.py` |
 | `out/reports/` | CSV, XML and HTML output; never cleaned up |
 | `backup/` | library backups |
 
