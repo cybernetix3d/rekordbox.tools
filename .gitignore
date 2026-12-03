@@ -1,0 +1,8 @@
+backup/
+node_modules/
+.venv/
+out/
+.DS_Store
+*.pyc
+__pycache__/
+tests/

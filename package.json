@@ -1,0 +1,15 @@
+{
+  "name": "rekordbox-cues",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node cli/index.mjs",
+    "test": ".venv/bin/python analyzer/test_ground_truth.py",
+    "kinds": ".venv/bin/python analyzer/kinds.py",
+    "colours": ".venv/bin/python analyzer/colours.py"
+  },
+  "dependencies": {
+    "prompts": "^2.4.2"
+  }
+}
