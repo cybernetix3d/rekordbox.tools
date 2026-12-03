@@ -12,6 +12,8 @@ engine/worker.py ── one request at a time
       ├── playlists.py   create a playlist (the suggested order)
       ├── comments.py    intensity ratings in the comment field (read, write)
       ├── health.py      health report
+      ├── fix.py         find missing files again; relocate, repoint or replace (health)
+      ├── cleanup.py     remove missing tracks that are in no playlist (health)
       ├── safety.py      rekordbox running? backups, pruning
       └── pages.py       shared HTML report design
 ```
@@ -45,6 +47,8 @@ echo '{"id":1,"cmd":"preflight"}' | .venv/bin/python -I engine/worker.py
 | `sync_plan` | compare music folder with playlists | nothing |
 | `sync_apply` | `target: "rehearsal"` or `"live"` | copy, or **library** |
 | `backup` | copy the library folders to `backup/<timestamp>/` | `backup/` |
+| `fix_apply` | `target: "rehearsal"` or `"live"`: every recommended fix for missing files (`fix.py`) | copy, or **library** |
+| `cleanup_apply` | `target: "rehearsal"` or `"live"`: remove tracks with a missing file that are in no playlist (`cleanup.py`) | copy, or **library** |
 | `prune_backups` | delete old backups | **deletes** from `backup/` |
 | `calibrate_kinds`, `calibrate_colours` | learn from one track | `config.json` |
 

@@ -2,7 +2,7 @@
 import hashlib, json, os, sys, time, traceback
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import comments, health, intensity, playlist, playlists, rekordbox as L, safety, sync
+import cleanup, comments, fix, health, intensity, playlist, playlists, rekordbox as L, safety, sync
 from cues import audio, calibrate, detect, plot, points as cuemod, report, write as writer
 
 OUT = L.REPORTS
@@ -32,7 +32,7 @@ def db():
     stamp = _live_stamp()
     if STATE["db"] is None or stamp != STATE["stamp"]:
         if STATE["db"] is not None:
-            STATE["db"].close()
+            L.close_db(STATE["db"])
         STATE["db"], STATE["stamp"] = L.open_db(), stamp
     return STATE["db"]
 
@@ -173,7 +173,23 @@ def cmd_health(req):
                      req.get("ignoreFolders", []))
     out = str(OUT / f'health-{time.strftime("%Y%m%d-%H%M%S")}.html')
     health.html(out, r)
-    return {**health.summary(r), "html": out}
+    return {**health.summary(r), "html": out, "removable": len(cleanup.plan(db())["tracks"])}
+
+
+def cmd_fix_apply(req):
+    """Apply every recommended fix for missing files. target "rehearsal" or "live", as sync_apply."""
+    if safety.rekordbox_running():
+        raise RuntimeError("rekordbox is running — close it first")
+    path = L.copy_db("rehearsal.db") if req["target"] == "rehearsal" else L.RB_DIR / "master.db"
+    return fix.apply(path, req["musicFolder"], req.get("audioExtensions", []), req.get("ignoreFolders", []))
+
+
+def cmd_cleanup_apply(req):
+    """Remove the tracks whose file is missing and that are in no playlist (cleanup.py). target as fix_apply."""
+    if safety.rekordbox_running():
+        raise RuntimeError("rekordbox is running — close it first")
+    path = L.copy_db("rehearsal.db") if req["target"] == "rehearsal" else L.RB_DIR / "master.db"
+    return cleanup.apply(path)
 
 
 def cmd_prune_backups(req):
@@ -240,7 +256,8 @@ CMDS = {"list_playlists": cmd_list_playlists, "list_tracks": cmd_list_tracks,
         "health": cmd_health, "prune_backups": cmd_prune_backups,
         "sync_plan": cmd_sync_plan, "playlist_tree": cmd_playlist_tree, "music_folders": cmd_music_folders, "sync_apply": cmd_sync_apply,
         "intensity": cmd_intensity, "playlist_check": cmd_playlist_check, "create_playlist": cmd_create_playlist,
-        "write_intensity": cmd_write_intensity, "playlist_intensity": cmd_playlist_intensity}
+        "write_intensity": cmd_write_intensity, "playlist_intensity": cmd_playlist_intensity,
+        "fix_apply": cmd_fix_apply, "cleanup_apply": cmd_cleanup_apply}
 
 
 def main():

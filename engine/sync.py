@@ -187,6 +187,27 @@ def _new_content(db, path, **fields):
     return row
 
 
+def add_file(db, path, cache):
+    """A new collection entry for an audio file, with its tags. cache: {"artist": {}, "album": {}, "genre": {}},
+    shared across one commit so each artist, album and genre is looked up (or made) once."""
+    from pyrekordbox.masterdb.models import DjmdAlbum, DjmdArtist, DjmdGenre
+
+    def lookup(kind, name):
+        if not name:
+            return None
+        if name not in cache[kind]:
+            model = {"artist": DjmdArtist, "album": DjmdAlbum, "genre": DjmdGenre}[kind]
+            row = db.query(model).filter_by(Name=name).first() or _new_row(db, model, Name=name)
+            cache[kind][name] = str(row.ID)
+        return cache[kind][name]
+
+    t = read_tags(path)
+    fields = {"Title": t["title"], "ArtistID": lookup("artist", t.get("artist")), "AlbumID": lookup("album", t.get("album")),
+              "GenreID": lookup("genre", t.get("genre")), "Length": t.get("length"), "BitRate": t.get("bitrate"),
+              "SampleRate": t.get("sampleRate"), "TrackNo": t.get("trackNo"), "ReleaseYear": t.get("year")}
+    return _new_content(db, path, **{k: v for k, v in fields.items() if v})
+
+
 def _remove_song(db, song_id):
     """Take one entry out of a playlist and close the gap in the track numbers (no commit)."""
     import datetime
@@ -205,6 +226,29 @@ def _remove_song(db, song_id):
         db.registry.on_move(later)
 
 
+# ---- relocating (shared with fix.py)
+
+def relocate_row(c, path):
+    """Point a collection entry at a new file, as pyrekordbox's update_content_path does in the database (it also
+    reads the analysis files at once, which a rehearsal copy doesn't have; update_anlz_paths does that after the
+    commit)."""
+    if c.OrgFolderPath and norm(c.OrgFolderPath) == norm(c.FolderPath):
+        c.OrgFolderPath = path
+    c.FolderPath, c.FileNameL = path, os.path.basename(path)
+
+
+def update_anlz_paths(db, db_path, relocated):
+    """The analysis files hold the file path too: rewrite them for {contentId: path}. Only next to the live library
+    (a rehearsal copy has no share/ folder beside it)."""
+    from pathlib import Path
+    if not relocated or not (Path(db_path).parent / "share").exists():
+        return
+    for cid, path in relocated.items():
+        for anlz_path, anlz in db.read_anlz_files(cid).items():
+            anlz.set_path("?/" + path.rsplit("/", 1)[-1] if anlz.get("path").startswith("?/") else path)
+            anlz.save(anlz_path)
+
+
 # ---- apply
 
 def apply(db_path, root, exts, sync_folder, ignore, paths, remove, relocate, skip=()):
@@ -215,7 +259,6 @@ def apply(db_path, root, exts, sync_folder, ignore, paths, remove, relocate, ski
     Returns {playlists, created, relocated, addedTracks, newTracks, removedTracks}."""
     from pathlib import Path
     from pyrekordbox import MasterDatabase
-    from pyrekordbox.masterdb.models import DjmdAlbum, DjmdArtist, DjmdGenre
     import rekordbox as L
     db = MasterDatabase(db_path, unlock=True)
     want = set(paths)
@@ -226,15 +269,6 @@ def apply(db_path, root, exts, sync_folder, ignore, paths, remove, relocate, ski
         pls, path_of = L._playlist_paths(db)
         by_path = {norm(path_of(x)): x for x in pls.values()}
         cache = {"artist": {}, "album": {}, "genre": {}}
-
-        def lookup(kind, name):
-            if not name:
-                return None
-            if name not in cache[kind]:
-                model = {"artist": DjmdArtist, "album": DjmdAlbum, "genre": DjmdGenre}[kind]
-                row = db.query(model).filter_by(Name=name).first() or _new_row(db, model, Name=name)
-                cache[kind][name] = str(row.ID)
-            return cache[kind][name]
 
         def ensure(path, folder):
             if path in by_path:
@@ -252,23 +286,13 @@ def apply(db_path, root, exts, sync_folder, ignore, paths, remove, relocate, ski
             stats["playlists"] += 1
             pl = ensure(item["path"], False)
             for r in item["relocate"]:
-                # what update_content_path does in the database (it also reads the analysis files at once, which a
-                # rehearsal copy doesn't have; those are updated after the commit instead)
-                c = db.get_content(ID=r["contentId"])
-                if c.OrgFolderPath and norm(c.OrgFolderPath) == norm(c.FolderPath):
-                    c.OrgFolderPath = r["path"]
-                c.FolderPath, c.FileNameL = r["path"], os.path.basename(r["path"])
+                relocate_row(db.get_content(ID=r["contentId"]), r["path"])
                 relocated[r["contentId"]] = r["path"]
                 stats["relocated"] += 1
             for a in item["add"]:
                 cid = a["contentId"]
                 if cid is None:
-                    t = read_tags(a["path"])
-                    fields = {"Title": t["title"], "ArtistID": lookup("artist", t.get("artist")),
-                              "AlbumID": lookup("album", t.get("album")), "GenreID": lookup("genre", t.get("genre")),
-                              "Length": t.get("length"), "BitRate": t.get("bitrate"), "SampleRate": t.get("sampleRate"),
-                              "TrackNo": t.get("trackNo"), "ReleaseYear": t.get("year")}
-                    cid = str(_new_content(db, a["path"], **{k: v for k, v in fields.items() if v}).ID)
+                    cid = str(add_file(db, a["path"], cache).ID)
                     stats["newTracks"] += 1
                 db.add_to_playlist(pl, cid)
                 stats["addedTracks"] += 1
@@ -281,18 +305,13 @@ def apply(db_path, root, exts, sync_folder, ignore, paths, remove, relocate, ski
         db.rollback()
         raise
     finally:
-        db.close()
+        L.close_db(db)
     db = MasterDatabase(db_path, unlock=True)
     try:
-        # the analysis files hold the file path too; only next to the live library (a rehearsal copy has none)
-        if relocated and (Path(db_path).parent / "share").exists():
-            for cid, path in relocated.items():
-                for anlz_path, anlz in db.read_anlz_files(cid).items():
-                    anlz.set_path("?/" + path.rsplit("/", 1)[-1] if anlz.get("path").startswith("?/") else path)
-                    anlz.save(anlz_path)
+        update_anlz_paths(db, db_path, relocated)
         after = {i["path"]: i for i in plan(db, root, exts, sync_folder, ignore, relocate, skip)["items"]}
     finally:
-        db.close()
+        L.close_db(db)
     for path in want:
         i = after.get(path)
         if i and (i["add"] or i["relocate"] or (remove and i["remove"])):

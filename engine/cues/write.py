@@ -117,7 +117,7 @@ def write_db(tracks, db_path=None):
         db.rollback()
         raise
     finally:
-        db.close()
+        L.close_db(db)
     # read back from the live file and compare every cue row of each written track
     db = MasterDatabase(db_path or L.RB_DIR / "master.db", unlock=True)
     try:
@@ -126,5 +126,5 @@ def write_db(tracks, db_path=None):
             if got != want:
                 raise RuntimeError(f"read-back mismatch for track {cid}: wrote {want}, found {got}")
     finally:
-        db.close()
+        L.close_db(db)
     return {"written": written, "skipped": skipped}

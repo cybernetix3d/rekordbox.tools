@@ -34,6 +34,7 @@ def write(db_path, name, ratings):
     already have a rating for it. One commit, rolled back on any error; then read back. Returns {written, kept}."""
     from pyrekordbox import MasterDatabase
     from pyrekordbox.masterdb.models import DjmdContent
+    import rekordbox as L
     db = MasterDatabase(db_path, unlock=True)
     done, kept = {}, 0
     try:
@@ -49,12 +50,12 @@ def write(db_path, name, ratings):
         db.rollback()
         raise
     finally:
-        db.close()
+        L.close_db(db)
     db = MasterDatabase(db_path, unlock=True)
     try:
         bad = [cid for cid, v in done.items() if parse(db.query(DjmdContent).filter_by(ID=cid).one().Commnt).get(name) != v]
     finally:
-        db.close()
+        L.close_db(db)
     if bad:
         raise RuntimeError(f"read-back mismatch: {len(bad)} comment(s) don't hold the rating written")
     return {"written": len(done), "kept": kept}

@@ -10,6 +10,7 @@ paths:
 - The worker's stdout is the JSON protocol. Don't `print()` in code the worker imports; use stderr.
 - `pyrekordbox` is pinned to 0.5.0 and `sync.py` / `write.py` depend on its internals. Don't upgrade it without retesting writes on a copy.
 - Its `add_content`, `add_artist`, `add_album`, `add_genre` and `remove_from_playlist` are deliberately not used (see the comment above `_new_row` in `sync.py`).
+- Close every `MasterDatabase` with `rekordbox.close_db(db)`, which also disposes the engine. `db.close()` alone keeps the file open and makes later copies over the same path read stale data.
 - IDs are strings. Compare and store them with `str(...)`.
 - Compare file paths in NFC with `sync.norm`: macOS returns decomposed names.
 - Skip soft-deleted rows (`rb_local_deleted == 0`) when scanning the collection.

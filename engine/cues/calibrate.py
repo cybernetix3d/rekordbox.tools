@@ -18,10 +18,16 @@ import config
 import rekordbox as L
 
 
+_OPEN = []  # the last calibration's database: its tracks are read after _find returns, so it's closed on the next call
+
+
 def _find(title, has):
     from pyrekordbox.masterdb.models import DjmdContent
     q = title.lower()
+    while _OPEN:  # fully closed before calibrate.db is copied over again (see rekordbox.close_db)
+        L.close_db(_OPEN.pop())
     db = L.open_db(L.copy_db("calibrate.db"))  # its own copy: the worker keeps master.copy.db open
+    _OPEN.append(db)
     hits = [c for c in db.query(DjmdContent).all() if q in (c.Title or "").lower() and has(c)]
     return hits
 

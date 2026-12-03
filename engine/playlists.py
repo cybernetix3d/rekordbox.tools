@@ -57,7 +57,7 @@ def create(db_path, folder, name, content_ids):
         db.rollback()
         raise
     finally:
-        db.close()
+        L.close_db(db)
     db = MasterDatabase(db_path, unlock=True)
     try:
         songs = db.query(DjmdSongPlaylist).filter(DjmdSongPlaylist.PlaylistID == pid).all()
@@ -65,7 +65,7 @@ def create(db_path, folder, name, content_ids):
         pls, path_of = L._playlist_paths(db)
         path = path_of(pls[pid]) if pid in pls else None
     finally:
-        db.close()
+        L.close_db(db)
     want_path = "/".join(parts + [name])
     if got != content_ids or path != want_path:
         raise RuntimeError(f"read-back mismatch: {path} holds {len(got)} tracks, expected {want_path} with {len(content_ids)}")

@@ -30,9 +30,11 @@ write.write_db(tracks, db_path=path)   # engine/cues/write.py
 sync.apply(path, root, exts, sync_folder, ignore, paths, remove, relocate, skip)
 playlists.create(path, folder, name, content_ids)
 comments.write(path, playlist_name, {content_id: rating})
+fix.apply(path, music_folder, exts, ignore_folders)
+cleanup.apply(path)
 ```
 
-- Always pass the path. All four, or their worker commands, can target the live library.
+- Always pass the path. All of these, or their worker commands, can target the live library.
 - pyrekordbox refuses to commit while rekordbox is running, copies included.
 - A copy has no `share/` folder beside it, so relocated tracks' analysis files aren't rewritten. That part can't be rehearsed.
 - Analysis files are read from the live `share/` folder (`rekordbox.RB_DIR`), whichever database is open.

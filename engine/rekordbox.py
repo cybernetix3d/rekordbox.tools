@@ -33,6 +33,14 @@ def open_db(path=None):
     return MasterDatabase(path or copy_db(), unlock=True)
 
 
+def close_db(db):
+    """Close a database completely. pyrekordbox's close() only ends the session: its engine keeps an SQLite connection
+    open, and SQLite shares one write-ahead index per file within a process. A copy taken later over the same file
+    (copy_db) was then read through that stale index, giving the old data. Disposing the engine closes the file."""
+    db.close()
+    db.engine.dispose()
+
+
 def _playlist_paths(db):
     pls = {str(p.ID): p for p in db.get_playlist().all()}
     def path(p):

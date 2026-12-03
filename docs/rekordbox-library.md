@@ -34,11 +34,15 @@ Backups also take `~/Library/Application Support/Pioneer/rekordbox6` and `rekord
 
 ## Things that bite
 
+- **Close with `rekordbox.close_db`, never `db.close()` alone.** pyrekordbox's `close()` ends the session but leaves the engine's SQLite connection open, and SQLite shares one write-ahead index per file within a process. A later `copy_db` over the same file (the worker's read copy, a rehearsal copy) was then read through the stale index, so the worker showed the library as it was before a write. The live `master.db` is never copied over, so writes weren't affected.
+
 - **Slot numbers vary.** The `Kind` for slots A–E isn't `1..5` (it may skip 4), so it's learned from the user's library. Database writes refuse until `hotcueKinds` exists. Until then, `hot_cues()` guesses `Kind - 1`.
 - **MPEG frames** are checked against one of rekordbox's own cue rows on the same track; if the formula doesn't match, the track is skipped.
 - **Cue writes replace** everything in slots A–E (E is cleared when a track gets no cue E), hot cues named by earlier versions of this tool (`OLD_CUE_NAMES`), and any non-loop cue at the same millisecond as a new one. "D12" in the `write_db` docstring is a decision number with no log in this repo.
 - **IDs are text.** Some pyrekordbox helpers insert numbers, which breaks the flush; `sync.py` has its own row builders.
 - **Relocating** a track updates `FolderPath`, `FileNameL` (and `OrgFolderPath` if it matched) in the database, then the path inside its analysis files after the commit. If the second step fails, the database is already changed: restore the backup.
 - **Creating playlists** (`playlists.py`, and sync) uses pyrekordbox's `create_playlist_folder`, `create_playlist` and `add_to_playlist`, then one commit. Names are matched by full path (`folder/name`), so the same name can exist in another folder.
+- **Fixing missing files** (`fix.py`) changes only `FolderPath`/`FileNameL` (relocate, as sync does), `DjmdSongPlaylist.ContentID` in place (repoint), or adds a track (replace, as sync does), so playlists keep their length and order.
+- **Removing tracks** (`cleanup.py`): rekordbox deletes outright (the library has no soft-deleted rows and no rows left pointing at a deleted track), so this deletes the `DjmdContent` row and its rows in `DjmdCue`, `DjmdMixerParam`, `ContentCue`, `ContentFile`, `DjmdSongHistory` (renumbering the history), `DjmdSongMyTag`, `DjmdSongTagList`, `DjmdSongRelatedTracks` and the censor tables, through `db.delete` so the USNs are kept. Tracks used by `DjmdSongSampler` (rekordbox's built-in sampler sounds) or `DjmdSongHotCueBanklist` are never removed. Analysis files under `share/` stay.
 - **Newly added tracks** are unanalysed: no beat grid or key until rekordbox analyses them.
 - **XML export** carries tempo and hot cues only, without colours.

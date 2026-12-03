@@ -1,16 +1,17 @@
 """Library health, organised by playlist: missing (or moved) files, likely duplicates, tracks not analysed or without a
-key or hot cues A-D, music files rekordbox doesn't have, and backups past the number to keep. Only reads."""
+key or hot cues A-D, music files rekordbox doesn't have, and backups past the number to keep. Only reads; the fixes
+it recommends for missing files come from fix.py, and removing missing tracks from cleanup.py."""
 import os, re
 from html import escape as esc
 
-import pages, safety, sync
+import fix, pages, safety, sync
 import rekordbox as L
 from pyrekordbox.masterdb.models import DjmdContent, DjmdSongPlaylist
 
 # id, badge label, status colour, tile label, shown by default
 ISSUES = [
     ("missing", "File missing", "critical", "Missing files", True),
-    ("moved", "File moved", "serious", "Moved (Sync can relocate)", True),
+    ("moved", "File found", "serious", "Missing, found again (fixable)", True),
     ("duplicate", "Duplicate", "serious", "Duplicates", True),
     ("unanalysed", "Not analysed", "warning", "Not analysed", True),
     ("nokey", "No key", "warning", "No key", True),
@@ -79,25 +80,20 @@ def check(db, music_folder=None, exts=(), keep_backups=10, ignore=(), skip=()):
             t["dups"] += [{"id": j, "best": j == best} for j in g if j != i and j not in {d["id"] for d in t["dups"]}]
             t["best"] = t.get("best", False) or i == best
 
-    # files in the music folder: moved tracks (same size and type as a missing track) and files rekordbox doesn't have
-    new_files, moved = {}, 0
+    # missing tracks found again in the music folder (fix.plan), and files rekordbox doesn't have
+    new_files, fixes = {}, {"fixes": [], "orphans": [], "differs": [], "unfound": []}
     if music_folder and os.path.isdir(music_folder):
+        fixes = fix.plan(db, music_folder, exts, skip)
+        for f in fixes["fixes"] + fixes["orphans"] + fixes["differs"]:
+            if f["contentId"] in tracks:
+                tracks[f["contentId"]]["fix"] = f
+                if f["kind"] != "differs" and f in fixes["fixes"]:
+                    tracks[f["contentId"]]["issues"].append("moved")
         known = {sync.norm(t["path"]) for t in tracks.values() if t["path"]}
-        missing = {}
-        for t in tracks.values():
-            if not t["exists"] and t["size"]:
-                missing.setdefault((t["size"], t["ext"]), []).append(t)
+        known |= {sync.norm(f["newPath"]) for f in fixes["fixes"] if f["kind"] in ("relocate", "replace")}
         for folder, files in sync.scan(music_folder, exts, skip).items():
             for f in files:
-                if f in known:
-                    continue
-                cands = [t for t in missing.get((os.path.getsize(f), os.path.splitext(f)[1].lstrip(".").lower()), []) if "movedTo" not in t]
-                if cands:
-                    t = max(cands, key=lambda t: t["hotCues"])
-                    t["movedTo"] = f
-                    t["issues"].append("moved")
-                    moved += 1
-                else:
+                if f not in known:
                     new_files.setdefault(folder or "(music folder itself)", []).append(os.path.basename(f))
 
     backups = safety.list_backups()
@@ -111,7 +107,7 @@ def check(db, music_folder=None, exts=(), keep_backups=10, ignore=(), skip=()):
             for p in t["playlists"] or ([] if t["inIgnored"] else [NO_PLAYLIST]):
                 by_playlist.setdefault(p, []).append(t["id"])
     return {"total": len(tracks), "counts": counts, "tracks": tracks, "byPlaylist": by_playlist,
-            "newFiles": new_files, "prune": prune, "ignore": list(ignore), "skip": list(skip),
+            "newFiles": new_files, "fixes": fixes, "prune": prune, "ignore": list(ignore), "skip": list(skip),
             "keepBackups": keep_backups, "musicFolder": music_folder}
 
 
@@ -121,7 +117,16 @@ def summary(r):
                    key=lambda x: -x[1])
     return {"total": r["total"], "counts": r["counts"], "issues": [[i[0], i[3]] for i in ISSUES],
             "worstPlaylists": [w for w in worst if w[1]][:8], "newFileFolders": len(r["newFiles"]), "prune": r["prune"],
-            "keepBackups": r["keepBackups"]}
+            "keepBackups": r["keepBackups"], "fix": fix_counts(r["fixes"])}
+
+
+def fix_counts(p):
+    """What the recommended fixes add up to, for the terminal."""
+    k = lambda kind: [f for f in p["fixes"] if f["kind"] == kind]
+    return {"relocate": len(k("relocate")), "repoint": len(k("repoint")), "replace": len(k("replace")),
+            "entries": sum(f["entries"] for f in k("repoint")), "replaceEntries": sum(f["entries"] for f in k("replace")),
+            "orphans": len(p["orphans"]), "differs": len(p["differs"]), "unfound": len(p["unfound"]),
+            "notTopLevel": sum(1 for f in p["fixes"] if not f["topLevel"])}
 
 
 SEVERITY = {i[0]: n for n, i in enumerate(ISSUES)}
@@ -149,9 +154,24 @@ def html(path, r):
         shown = [x for x in issues if not (x == "missing" and "moved" in issues)]  # "moved" says it better
         badges = "".join(f'<span data-issue="{x}">{pages.badge(*labels[x])}</span>' for x in shown)
         best = next((T[d["id"]] for d in t.get("dups", []) if d["best"]), None)
-        if t.get("movedTo"):
-            todo = (f'<b>Moved</b> to <span class=mono>{esc(short(t["movedTo"]))}</span>. Sync folders to playlists can relocate '
-                    f'it and keep its cues.')
+        fx = t.get("fix")
+        at = lambda: f'<span class=mono>{esc(short(fx["newPath"]))}</span>'
+        if fx and fx in r["fixes"]["fixes"] and fx["kind"] == "relocate":
+            todo = f'<b>Found</b> at {at()}. Fix: point this track at it (keeps its hot cues, beat grid and history).'
+        elif fx and fx in r["fixes"]["fixes"] and fx["kind"] == "replace":
+            todo = (f'<b>Found another version</b> at {at()}. Fix: add it to rekordbox as a new track and point this '
+                    f'track\'s {fx["entries"]} playlist entr{"y" if fx["entries"] == 1 else "ies"} at it, in place (it needs analysing; no hot cues yet).')
+        elif fx and fx in r["fixes"]["fixes"] and fx["targetId"].startswith("new:"):
+            todo = (f'<b>Found another version</b> at {at()}. Fix: its {fx["entries"]} playlist entr{"y" if fx["entries"] == 1 else "ies"} '
+                    f'will point at that file once it\'s added as a new track.')
+        elif fx and fx in r["fixes"]["fixes"]:
+            todo = (f'<b>Found</b> at {at()}, which rekordbox has as another track. Fix: its {fx["entries"]} playlist '
+                    f'entr{"y" if fx["entries"] == 1 else "ies"} will point at that track, in place.')
+        elif fx and fx["kind"] == "differs":
+            todo = f'<b>Found a different version</b> at {at()} (another size). Add it with Sync folders to playlists.'
+        elif fx:
+            todo = (f'<b>Safe to remove</b>: its file is in rekordbox as another track ({at()}), and this entry is in no '
+                    f'playlist. The health report in the terminal offers to remove it.')
         elif "missing" in t["issues"] and best and best["exists"]:
             todo = (f'<b>Safe to remove</b> from rekordbox: another copy has its file (★ in '
                     f'{esc(", ".join(best["playlists"]) or ("ignored playlists only" if best["inIgnored"] else "no playlist"))}).')
@@ -190,14 +210,27 @@ def html(path, r):
                      f'<tbody>{"".join(row(T[i]) for i in ids)}</tbody></table></div></details>')
 
     extra = ""
+    fx = r["fixes"]["fixes"]
+    if fx:
+        how = lambda f: ("point the track at it" if f["kind"] == "relocate" else
+                         f'add it as a new track; {f["entries"]} playlist entr{"y" if f["entries"] == 1 else "ies"} to it' if f["kind"] == "replace" else
+                         f'{f["entries"]} playlist entr{"y" if f["entries"] == 1 else "ies"} to the track that has it')
+        rows_ = "".join(f'<tr><td><b>{esc(f["label"])}</b><span class="sub mono">{esc(short(f["oldPath"]))}</span></td>'
+                        f'<td class=mono>{esc(short(f["newPath"]))}{"" if f["topLevel"] else " " + pages.badge("not a top-level folder", "warning")}</td>'
+                        f'<td class="muted small">{how(f)}</td></tr>' for f in fx)
+        extra += (f'<details class=card><summary class=head><span class=chev>▶</span><h2 class=grow>Recommended fixes for missing '
+                  f'files</h2><span class=count>{len(fx)}</span></summary><div class=body><p class="muted small">Found by file name '
+                  f'without its playlist number, by size, or by artist and title, preferring the top-level folders of your music folder. The health '
+                  f'report in the terminal offers to apply them all; no playlist changes length or order.</p><table><thead><tr>'
+                  f'<th>Missing</th><th>Found</th><th>Fix</th></tr></thead><tbody>{rows_}</tbody></table></div></details>')
     if r["newFiles"]:
         groups = "".join(f'<h3>{esc(folder)} <span class=count>{len(files)}</span></h3><ul class=files>'
                          + "".join(f"<li>{esc(f)}</li>" for f in sorted(files, key=str.lower)) + "</ul>"
                          for folder, files in sorted(r["newFiles"].items(), key=lambda kv: kv[0].lower()))
         extra += (f'<details class=card><summary class=head><span class=chev>▶</span><h2 class=grow>Files in your music folder '
                   f'that rekordbox doesn\'t have</h2><span class=count>{c["newFiles"]}</span></summary><div class=body>'
-                  f'<p class="muted small">Sync folders to playlists adds them. Files that match a missing track are listed '
-                  f'above as moved instead.</p>{groups}</div></details>')
+                  f'<p class="muted small">Sync folders to playlists adds them. Files that a missing track will be pointed at '
+                  f'are left out.</p>{groups}</div></details>')
     if r["prune"]:
         extra += (f'<details class=card><summary class=head><span class=chev>▶</span><h2 class=grow>Backups beyond the newest '
                   f'{r["keepBackups"]}</h2><span class=count>{len(r["prune"])}</span></summary><div class=body><ul class=files>'

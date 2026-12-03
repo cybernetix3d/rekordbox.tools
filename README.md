@@ -115,7 +115,15 @@ Pick one or more playlists and choose whether to write the ratings to the rekord
 
 ## 🩺 Library health report
 
-Only reads your library. It lists tracks whose file is missing, likely duplicates (same artist and title, or same size and length), tracks that aren't analysed, have no key or don't have all of hot cues A–D, files in your music folder that rekordbox doesn't have, and backups beyond the number to keep (which it offers to delete). The full lists are saved as an HTML page.
+Only reads your library, unless you choose to apply its fixes or remove missing tracks. It lists tracks whose file is missing, likely duplicates (same artist and title, or same size and length), tracks that aren't analysed, have no key or don't have all of hot cues A–D, files in your music folder that rekordbox doesn't have, and backups beyond the number to keep (which it offers to delete). The full lists are saved as an HTML page.
+
+**Fixing missing files.** Each missing file is searched for in the whole music folder (ignored folders included) by its name without the playlist number, so `14 - Artist - Title` is found as `10 - Artist - Title` in another folder. Files of the same type are preferred; failing a name match, the same size and type; failing that, the same first artist and title (from the tags or the file name), so `Artist - Title (Remix).m4a` finds `Artist, Remixer - Title - Remix.mp3`. If there are several matches, a file in a top-level folder of your music folder (your main playlists, not a set or archive folder) always wins, then the same size, then a folder named like the old one. Three kinds of fix:
+
+- **Point the track at the file**, when rekordbox doesn't have the file yet. The track keeps its hot cues, beat grid and history.
+- **Point its playlist entries at the track that has the file**, when rekordbox already has it as another track (usually because sync added it as new). Each entry keeps its place, so no playlist changes length or order, even if a track ends up in a playlist twice. The old entry is then in no playlist, ready to be removed (below).
+- **Replace it with another version**, when the file found is a re-download (another format or size) that rekordbox doesn't have yet. It's added as a new track and the playlist entries are pointed at it, in place. It needs analysing in rekordbox and starts without hot cues, because the old ones could be slightly off in another encoding.
+
+**Removing missing tracks that are in no playlist.** After the fixes, the health report offers to remove every track whose file is missing and that isn't in any playlist (ignored playlists count as playlists). It removes them the way rekordbox deletes a track: with their hot cues, history entries and analysis records, closing the gaps in history lists. Tracks whose file still exists are kept, and so are rekordbox's built-in sampler sounds. Files on disk are never touched. Another version found for a track that's in no playlist is listed for Sync to add, if you want it. The terminal shows a summary and the report lists every fix (old path → found file). You're asked about the fixes and the removal separately, then rekordbox must be closed and one backup is offered. Each step is rehearsed on a copy, then written and read back.
 
 ## ⚙️ Settings
 

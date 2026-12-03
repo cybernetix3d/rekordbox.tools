@@ -1,7 +1,7 @@
-"""npm test: keys, set maths, intensity rating, ordering and comments (no library or audio needed)."""
+"""npm test: keys, set maths, intensity rating, ordering, comments and file matching (no library or audio needed)."""
 import os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "engine"))
-import comments, keys, setlist
+import comments, fix, keys, setlist
 
 # keys
 for name, cam in [("Am", "8A"), ("8A", "8A"), ("08a", "8A"), ("C", "8B"), ("F#m", "11A"), ("Gbm", "11A"), ("C#m", "12A"),
@@ -72,6 +72,15 @@ assert comments.merged('"Psytech": 3, "Psytrance": 1', "Melodic", 5) == '"Psytec
 assert comments.merged('"Psytech": 3', "Psytech", 4) == '"Psytech": 4'
 odd = 'Say "hi" \\ now'
 assert comments.parse(comments.merged("", odd, 2)) == {odd: 2}
+# missing files: matched by name without the playlist index
+assert fix.name_key("/a/Psytech 03/05 - Aaron King - Funky Fresh.m4a") == fix.name_key("/a/Psytech/77 - Aaron King - Funky Fresh.m4a") == "aaron king - funky fresh"
+assert fix.name_key("1. Lampe - Lifestyle.mp3") == fix.name_key("Lampe  -  Lifestyle.mp3".replace("  ", " ")) == "lampe - lifestyle"
+assert fix.name_key("Tom Baker - Feeling Unfamiliar.mp3") == "tom baker - feeling unfamiliar"  # no index at all
+assert fix.name_key("2000 - Artist - Title.mp3") == "2000 - artist - title"  # 4 digits: part of the name, not an index
+assert fix.tag_key("Miles From Mars, Suspect One", "Sicka (Suspect One Remix)") == fix.tag_key("Miles from Mars", "Sicka - Suspect One Remix") == "milesfrommars|sickasuspectoneremix"
+assert fix.file_key("116 - Perfect Stranger, Luis M - Prata Da Casa - Luis M Remix.mp3") == fix.tag_key("Perfect Stranger", "Prata Da Casa (Luis M Remix)")
+assert fix.tag_key("Artist feat. Singer", "Song") == fix.tag_key("Artist & Other", "Song") == "artist|song"
+assert fix.tag_key("", "Song") is None and fix.file_key("Just A Name.mp3") is None
 # cue points: E is 32 bars (128 beats) after D, and left out when that is past the end of the grid
 from cues import points
 grid = lambda n: {"beat": [i % 4 + 1 for i in range(n)], "time": [i * 0.5 for i in range(n)]}
