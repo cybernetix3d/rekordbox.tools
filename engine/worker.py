@@ -197,6 +197,11 @@ def cmd_sync_apply(req):
                       req.get("ignoreFolders", []))
 
 
+def cmd_playlist_intensity(req):
+    """One playlist's intensity ratings (no report): {tracks, toWrite}. tagName: the playlist's name in the comments."""
+    return playlist.intensity_only(db(), req["playlistId"], _intensity, req.get("tagName"))
+
+
 def cmd_playlist_check(req):
     """Why a playlist called `name` can't be created in `folder`, or null if it can."""
     return playlists.check(db(), req.get("folder", ""), req["name"])
@@ -235,7 +240,7 @@ CMDS = {"list_playlists": cmd_list_playlists, "list_tracks": cmd_list_tracks,
         "health": cmd_health, "prune_backups": cmd_prune_backups,
         "sync_plan": cmd_sync_plan, "playlist_tree": cmd_playlist_tree, "music_folders": cmd_music_folders, "sync_apply": cmd_sync_apply,
         "intensity": cmd_intensity, "playlist_check": cmd_playlist_check, "create_playlist": cmd_create_playlist,
-        "write_intensity": cmd_write_intensity}
+        "write_intensity": cmd_write_intensity, "playlist_intensity": cmd_playlist_intensity}
 
 
 def main():

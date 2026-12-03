@@ -45,6 +45,20 @@ def details(db, playlist_id, last_end="D", max_jump_pct=4, intensity_of=None, ta
             t["intensity"] = t["intensityRaw"] = t["scores"] = None
         order = setlist.harmonic_order(tracks)
         return {**base, "suggestedOrder": order if order != list(range(len(tracks))) else None}
+    to_write = rate(tracks, intensity_of, tag_name)
+    sg = setlist.suggest_order(tracks)
+    order = sg["order"]
+    rated = sum(t["intensityRaw"] is not None for t in tracks)
+    arc = setlist.arc(len(order), *setlist.ARC) if rated >= 3 else None  # the ideal 1 -> 5 -> 3, drawn under the order
+    return {**base, "suggestedOrder": order if len(order) > 1 else None, "byIntensity": arc is not None, "arc": arc,
+            "unrated": sg["unrated"], "toWrite": to_write}
+
+
+def rate(tracks, intensity_of, tag_name=None):
+    """Rate a playlist's tracks in place (intensity, intensityRaw, scores, writtenIntensity, unratedReason).
+    intensity_of(contentId, compute) -> {features} or {skipped: reason}; compute=False only looks in the cache.
+    A track whose comment already rates it for tag_name keeps that rating and isn't analysed.
+    Returns {contentId: 1-5} for the rated tracks that don't have it in their comment yet."""
     for t in tracks:
         t["writtenIntensity"] = t["intensityTags"].get(tag_name) if tag_name else None
         r = intensity_of(t["contentId"], t["writtenIntensity"] is None)
@@ -57,13 +71,15 @@ def details(db, playlist_id, last_end="D", max_jump_pct=4, intensity_of=None, ta
                 t["intensityRaw"], t["scores"] = float(t["writtenIntensity"]), None
         elif t["intensity"] is None and not t["unratedReason"]:
             t["unratedReason"] = "too few tracks to compare"
-    sg = setlist.suggest_order(tracks)
-    order = sg["order"]
-    rated = sum(t["intensityRaw"] is not None for t in tracks)
-    arc = setlist.arc(len(order), *setlist.ARC) if rated >= 3 else None  # the ideal 1 -> 5 -> 3, drawn under the order
-    return {**base, "suggestedOrder": order if len(order) > 1 else None, "byIntensity": arc is not None, "arc": arc,
-            "unrated": sg["unrated"],
-            "toWrite": {t["contentId"]: t["intensity"] for t in tracks if t["intensity"] is not None and t["writtenIntensity"] is None}}
+    return {t["contentId"]: t["intensity"] for t in tracks if t["intensity"] is not None and t["writtenIntensity"] is None}
+
+
+def intensity_only(db, playlist_id, intensity_of, tag_name):
+    """One playlist's intensity ratings, for the Analyse intensity tool: {tracks, toWrite}."""
+    tracks = L.playlist_tracks(db, playlist_id)
+    to_write = rate(tracks, intensity_of, tag_name)
+    keep = ("contentId", "artist", "title", "bpm", "camelot", "intensity", "intensityRaw", "scores", "writtenIntensity", "unratedReason")
+    return {"tracks": [{k: t[k] for k in keep} for t in tracks], "toWrite": to_write}
 
 
 def track_cell(t):

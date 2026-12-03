@@ -37,6 +37,13 @@ At least 3 rated tracks are needed. If all tracks score the same, all get 3.
 - **Search.** Greedy fill, then pairwise swaps that lower the total, until none does (at most 50 passes).
 - **Unrated tracks** are left out and returned as `unrated`. With fewer than 3 rated tracks, `harmonic_order` (the old keys-then-BPM greedy) is used. When intensity isn't rated at all, `playlist.details` calls `harmonic_order` directly and, as before, only suggests it when it differs from the playlist order.
 
+## Where it runs
+
+- Playlist analysis rates one playlist (`playlist.details`), for its report and suggested order.
+- Analyse intensity (`cli/commands/intensity.mjs`) rates several playlists (`playlist.intensity_only`, the `playlist_intensity` worker command), without a report.
+
+Both use `playlist.rate`.
+
 ## Ratings in rekordbox comments (`comments.py`)
 
 The CLI asks before the analysis whether to write the ratings. A comment holds one rating per playlist name, `"Psytech": 3, "Psytrance": 1`; `parse` reads them, ignoring any other text, and `merged` keeps the ratings already there and drops the rest. In `playlist.details`, a track that already has a rating for this playlist (`tag_name`) keeps it. Its features are taken from the cache only (`compute=False`), never analysed, and if the cached score doesn't round to the written rating, the written number is used as `intensityRaw`. The other tracks are rated as usual and returned in `toWrite`. `comments.write` never overwrites an existing rating for the playlist.

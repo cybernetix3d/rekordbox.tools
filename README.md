@@ -7,6 +7,7 @@ A toolbox for your rekordbox library, built for four-on-the-floor dance music. R
 | 🎯 Analyse playlists and set hot cues | Finds each track's drop and where its bass ends, and writes mix-in and mix-out hot cues A–E                   |
 | 📁 Sync folders to playlists          | Mirrors your music folder as rekordbox playlists: new folders, new files, moved files and removed files       |
 | 📊 Playlist analysis                  | BPM, key, length and an intensity rating per track, flow, the set time, and a suggested order you can save as a playlist |
+| 🔥 Analyse intensity                  | Rates the tracks of one or more playlists 1–5 for intensity, and can write the ratings to the rekordbox comments |
 | 🩺 Library health report              | Missing files, likely duplicates, tracks without a key or hot cues, files rekordbox doesn't have, old backups |
 | 🛟 Back up rekordbox                  | Copies your rekordbox library and settings into `backup/`, and prints the command to restore it               |
 | ⚙️ Settings                          | Your music folder and the options below, plus the hot cue calibration                                         |
@@ -107,6 +108,10 @@ set time = (D₁ − A₁) + Σ (Dᵢ − Bᵢ)   for every track after the firs
 ```
 
 The table also shows when each track starts mixing in. The set time needs hot cues A–D on every track.
+
+## 🔥 Analyse intensity
+
+Pick one or more playlists and choose whether to write the ratings to the rekordbox comments. Each playlist is rated on its own scale, exactly as in playlist analysis (see **Intensity** and **Intensity in rekordbox comments** above), and shown as a table with a count per rating. Tracks already rated for a playlist in their comment aren't analysed again, and a track in several picked playlists is analysed once. Picked playlists that share a name share one rating in the comments; the first one rated keeps it. Writing follows the usual routine: rekordbox closed, one backup offered, each playlist's comments rehearsed on a copy, then written and read back.
 
 ## 🩺 Library health report
 

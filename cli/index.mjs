@@ -7,6 +7,7 @@ import prompts from "prompts";
 import * as cues from "./commands/cues.mjs";
 import * as sync from "./commands/sync.mjs";
 import * as analyse from "./commands/analyse.mjs";
+import * as intensity from "./commands/intensity.mjs";
 import * as health from "./commands/health.mjs";
 import * as backup from "./commands/backup.mjs";
 import * as settings from "./commands/settings.mjs";
@@ -46,6 +47,7 @@ const tools = {
   cues: () => cues.run(w, opt, onCancel),
   sync: () => sync.run(w, onCancel),
   analyse: () => analyse.run(w, onCancel),
+  intensity: () => intensity.run(w, onCancel),
   health: () => health.run(w, onCancel),
   backup: () => backup.run(w, onCancel),
   settings: () => settings.run(w, onCancel),
@@ -61,6 +63,7 @@ try {
           { title: "Analyse playlists and set hot cues", value: "cues" },
           { title: "Sync folders to playlists", value: "sync" },
           { title: "Playlist analysis", value: "analyse" },
+          { title: "Analyse intensity", value: "intensity" },
           { title: "Library health report", value: "health" },
           { title: "Back up rekordbox", value: "backup" },
           { title: "Settings", value: "settings" },

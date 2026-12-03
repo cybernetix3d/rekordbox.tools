@@ -4,10 +4,9 @@ import { spawn } from "node:child_process";
 import prompts from "prompts";
 import { loadConfig } from "../config.mjs";
 import { c, mmss, offerBackup, pickPlaylist, table, waitForRekordboxClosed } from "../ui.mjs";
+import { intensityPill } from "./intensity.mjs";
 
-// same colours as the HTML report: 1 soft and cool to 5 banging and hot
-const INT_COLOURS = { 1: ["#3d7fc4", "#ffffff"], 2: ["#3aa39a", "#ffffff"], 3: ["#e3b43c", "#111111"], 4: ["#ea7f36", "#111111"], 5: ["#d4433b", "#ffffff"] };
-const intensity = (t) => (t.intensity == null ? c.dim(" – ") : c.hex(` ${t.intensity} `, ...INT_COLOURS[t.intensity]));
+const intensity = intensityPill;
 
 export async function run(w, onCancel) {
   const cfg = loadConfig();

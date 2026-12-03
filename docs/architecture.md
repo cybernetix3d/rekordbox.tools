@@ -37,6 +37,7 @@ echo '{"id":1,"cmd":"preflight"}' | .venv/bin/python -I engine/worker.py
 | `write_cues` | CSV and report; XML or database by `mode` (`dry`, `xml`, `db`) | `out/`; **library** when `db` |
 | `intensity` | one track's intensity features | cache |
 | `playlist_details` | playlist analysis, intensity ratings, suggested order and HTML report | `out/reports` |
+| `playlist_intensity` | one playlist's intensity ratings and what to write, without a report (Analyse intensity) | nothing |
 | `playlist_check` | why a playlist name can't be used in a folder, or null | nothing |
 | `write_intensity` | `target: "rehearsal"` or `"live"`: `{contentId: 1-5}` into the comments under the playlist's name | copy, or **library** |
 | `create_playlist` | `target: "rehearsal"` or `"live"`: folder (if missing) and playlist in the given order | copy, or **library** |
